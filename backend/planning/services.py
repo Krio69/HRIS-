@@ -572,7 +572,8 @@ def _latest_daily_work_submission(
         submission_number=entry.current_submission_number,
     ).select_related("task")
     if for_update:
-        submissions = submissions.select_for_update()
+        # PostgreSQL cannot lock the optional task joined above, so lock only this row.
+        submissions = submissions.select_for_update(of=("self",))
     return submissions.first()
 
 
@@ -619,7 +620,7 @@ def update_daily_work_entry(
     changes: dict[str, Any],
 ) -> DailyWorkEntry:
     """Edit a draft or change-requested entry without changing old submissions."""
-    entry = DailyWorkEntry.objects.select_for_update().select_related(
+    entry = DailyWorkEntry.objects.select_for_update(of=("self",)).select_related(
         "employee__user",
         "task",
     ).get(pk=entry.pk)
@@ -698,7 +699,7 @@ def submit_daily_work_entry(
     entry: DailyWorkEntry,
 ) -> DailyWorkSubmission:
     """Snapshot and submit a daily report, preserving each prior submission."""
-    entry = DailyWorkEntry.objects.select_for_update().select_related(
+    entry = DailyWorkEntry.objects.select_for_update(of=("self",)).select_related(
         "employee__user",
         "task__weekly_plan__calendar_week",
     ).get(pk=entry.pk)

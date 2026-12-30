@@ -40,12 +40,6 @@ class ProfileAPIView(APIView):
             return Response(errors, status=status.HTTP_400_BAD_REQUEST)
         return super().handle_exception(exc)
 
-    def finalize_response(self, request, response, *args, **kwargs):
-        response = super().finalize_response(request, response, *args, **kwargs)
-        # Bank and identification data must not stay in a shared browser's cache.
-        response["Cache-Control"] = "no-store"
-        return response
-
 
 class MyPersonalDetailsView(ProfileAPIView):
     """Read and save only the signed-in user's own details."""

@@ -44,7 +44,7 @@ If Docker Desktop is not installed, Python and Node.js can run the app directly.
 Set-Location backend
 .\.venv\Scripts\Activate.ps1
 # If Django is missing from this backend environment, install its dependencies:
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
 python manage.py migrate
 python manage.py createsuperuser
 python manage.py seed_calendar_2083
@@ -60,12 +60,16 @@ npm run dev
 
 The frontend proxy defaults to `http://127.0.0.1:8000` for this mode. Django loads `.env` from the repository root based on the settings file location, regardless of the current working directory. Existing process environment variables take precedence. Docker Compose interpolates the same root `.env` and explicitly passes the backend settings into the container.
 
+### Deploy to Vercel and Neon
+
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the full procedure, including moving the SQLite data.
+
 ### Email and production configuration
 
 - The `.env.example` file contains placeholders only. Development always selects the redacted console backend; it prints only a generic delivery notice and never prints addresses, subjects, links, or message bodies. Production requires `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend` and environment-provided `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_USE_SSL`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, and `DEFAULT_FROM_EMAIL`. For Gmail submission use `smtp.gmail.com`, port `587`, TLS enabled, and SSL disabled. Use an organization-approved Google App Password; never commit it.
 - Boolean environment settings accept `1`/`0`, `true`/`false`, `yes`/`no`, and `on`/`off`, case-insensitively. TLS and SSL cannot both be enabled.
 - Production uses the configured SMTP backend. Standard Django console output is not used because it can print verification links and recovery codes. SMTP errors are reported by error category only; credentials and raw exception messages are not returned to the frontend or written to application logs.
-- With `DJANGO_DEBUG=0`, Django requires an explicit secret key, allowed hosts, trusted CSRF origins, database URL, shared Redis URL, and complete SMTP sender/credentials. The development Compose defaults do not substitute weak Django or database passwords.
+- With `DJANGO_DEBUG=0`, Django requires an explicit secret key, allowed hosts, trusted CSRF origins, database URL, shared Redis URL, an `https://` `FRONTEND_BASE_URL`, and complete SMTP sender/credentials. The development Compose defaults do not substitute weak Django or database passwords.
 - `PASSWORD_RESET_TIMEOUT` configures Django’s email-verification token lifetime. Password recovery OTPs retain the existing five-minute expiry, attempt limit, single-use behavior, and rate limits.
 
 ## Phase 1 features

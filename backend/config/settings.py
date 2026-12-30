@@ -1,10 +1,10 @@
 
 import os
 from pathlib import Path
-from urllib.parse import urlparse
 
 from django.core.exceptions import ImproperlyConfigured
 
+from config.database import postgres_database
 from config.environment import get_bool_environment, load_project_environment
 
 
@@ -35,6 +35,18 @@ if not SECRET_KEY:
     SECRET_KEY = "development-only-change-me"
 
 
+if not DEBUG and SECRET_KEY.startswith("replace-with"):
+    raise ImproperlyConfigured("DJANGO_SECRET_KEY still has the public example value.")
+
+# Vercel sets VERCEL=1 at build time and at run time.
+ON_VERCEL = os.getenv("VERCEL") == "1"
+
+# Enable only behind a proxy that always overwrites X-Forwarded-Proto and X-Real-IP.
+TRUST_PROXY_HEADERS = get_bool_environment("DJANGO_TRUST_PROXY_HEADERS", default=ON_VERCEL)
+if TRUST_PROXY_HEADERS:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+
 def _csv_environment(name: str, default: str) -> list[str]:
     return [
         value.strip()
@@ -47,10 +59,21 @@ ALLOWED_HOSTS = _csv_environment(
     "DJANGO_ALLOWED_HOSTS",
     "localhost,127.0.0.1,backend",
 )
+if ON_VERCEL:
+    # Vercel's own names for this deployment; scheduled jobs are sent to these.
+    ALLOWED_HOSTS += [
+        host
+        for name in ("VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL")
+        if (host := os.getenv(name, "").strip())
+    ]
 
-CSRF_TRUSTED_ORIGINS = _csv_environment(
-    "CSRF_TRUSTED_ORIGINS",
-    "http://localhost:5173",
+FRONTEND_BASE_URL = os.getenv(
+    "FRONTEND_BASE_URL",
+    "http://localhost:5173" if DEBUG else "",
+).strip().rstrip("/")
+
+CSRF_TRUSTED_ORIGINS = _csv_environment("CSRF_TRUSTED_ORIGINS", "") or (
+    [FRONTEND_BASE_URL] if FRONTEND_BASE_URL else []
 )
 
 
@@ -62,22 +85,12 @@ redis_url = os.getenv("REDIS_URL", "").strip()
 database_url = os.getenv("DATABASE_URL", "").strip()
 
 if database_url:
-    parsed_database_url = urlparse(database_url)
-
-    if not parsed_database_url.scheme.startswith("postgres"):
-        raise ImproperlyConfigured(
-            "DATABASE_URL must use a PostgreSQL connection URL."
-        )
-
+    try:
+        database_conn_max_age = int(os.getenv("DATABASE_CONN_MAX_AGE", "0"))
+    except ValueError as error:
+        raise ImproperlyConfigured("DATABASE_CONN_MAX_AGE must be a whole number.") from error
     DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.postgresql",
-            "NAME": parsed_database_url.path.lstrip("/"),
-            "USER": parsed_database_url.username,
-            "PASSWORD": parsed_database_url.password,
-            "HOST": parsed_database_url.hostname,
-            "PORT": parsed_database_url.port or 5432,
-        }
+        "default": postgres_database(database_url, conn_max_age=database_conn_max_age),
     }
 else:
     DATABASES = {
@@ -87,10 +100,12 @@ else:
         }
     }
 
-DATABASES["phase5_restore_test"] = {
-    "ENGINE": "django.db.backends.sqlite3",
-    "NAME": BASE_DIR / "phase5_restore_test.sqlite3",
-}
+if DEBUG:
+    # Used only by the backup and restore test.
+    DATABASES["phase5_restore_test"] = {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": BASE_DIR / "phase5_restore_test.sqlite3",
+    }
 
 
 # ============================================================
@@ -176,13 +191,11 @@ if not DEBUG:
 
 
 # ============================================================
-# FRONTEND AND PASSWORD RECOVERY CONFIGURATION
+# PASSWORD RECOVERY, LOGIN AND REMINDER CONFIGURATION
 # ============================================================
 
-FRONTEND_BASE_URL = os.getenv(
-    "FRONTEND_BASE_URL",
-    "http://localhost:5173",
-).strip().rstrip("/")
+# Vercel Cron sends this as a bearer token. The reminder endpoint is off without it.
+CRON_SECRET = os.getenv("CRON_SECRET", "").strip()
 
 try:
     PASSWORD_RESET_TIMEOUT = int(
@@ -255,6 +268,7 @@ INSTALLED_APPS = [
 # ============================================================
 
 MIDDLEWARE = [
+    "config.middleware.HostingMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -287,8 +301,8 @@ TEMPLATES = [
     },
 ]
 
+# Vercel would prefer ASGI_APPLICATION if it were set. This project runs on WSGI.
 WSGI_APPLICATION = "config.wsgi.application"
-ASGI_APPLICATION = "config.asgi.application"
 
 
 # ============================================================
@@ -345,6 +359,27 @@ STORAGES = {
 }
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+
+# ============================================================
+# LOGGING
+# ============================================================
+
+# Django's default hides server errors from the console when DEBUG is off.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "line": {"format": "{levelname} {name}: {message}", "style": "{"},
+    },
+    "handlers": {
+        "stderr": {"class": "logging.StreamHandler", "formatter": "line"},
+    },
+    "root": {"handlers": ["stderr"], "level": "WARNING"},
+    "loggers": {
+        "django": {"handlers": ["stderr"], "level": "INFO", "propagate": False},
+    },
+}
 
 
 # ============================================================
@@ -416,11 +451,16 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticated",
     ],
     "DEFAULT_THROTTLE_RATES": {
-        "password_reset": "5/hour",
-        "password_reset_confirm": "10/hour",
-        "email_verification": "5/hour",
-        "email_verification_confirm": "10/hour",
+        scope: os.getenv(f"THROTTLE_{scope.upper()}", rate)
+        for scope, rate in {
+            "password_reset": "5/hour",
+            "password_reset_confirm": "10/hour",
+            "email_verification": "5/hour",
+            "email_verification_confirm": "10/hour",
+        }.items()
     },
+    # Rate limits use REMOTE_ADDR, not the X-Forwarded-For text a visitor can write.
+    "NUM_PROXIES": 0,
 }
 
 
@@ -435,6 +475,7 @@ if not DEBUG:
         "CSRF_TRUSTED_ORIGINS": ",".join(CSRF_TRUSTED_ORIGINS),
         "DATABASE_URL": database_url,
         "REDIS_URL": redis_url,
+        "FRONTEND_BASE_URL": FRONTEND_BASE_URL,
     }
 
     missing_production_settings = [
@@ -448,3 +489,6 @@ if not DEBUG:
             "Required production settings are missing: "
             + ", ".join(missing_production_settings)
         )
+
+    if not FRONTEND_BASE_URL.startswith("https://"):
+        raise ImproperlyConfigured("FRONTEND_BASE_URL must start with https:// in production.")

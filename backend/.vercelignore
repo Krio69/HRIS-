@@ -1,0 +1,15 @@
+# Private files that a deployment from this computer could otherwise upload, and tests.
+.env*
+.venv*
+*.sqlite3
+*.sqlite3-*
+*.json.gz
+*backup*
+!accounts/management/commands/backup_database.py
+*export*.json
+node_modules
+staticfiles
+.pytest_cache
+__pycache__
+tests
+tests.py

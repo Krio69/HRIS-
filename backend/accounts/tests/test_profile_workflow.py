@@ -191,7 +191,7 @@ def test_hr_sees_sensitive_values_uncached(employee, hr):
     _submit(employee)
     response = _client(hr).get(f"{PROFILES}{employee.pk}/")
     assert response.data["values"]["nmb_account_number"] == ACCOUNT
-    assert response["Cache-Control"] == "no-store"
+    assert response["Cache-Control"] == "private, no-store"
 
 
 def test_employee_cannot_change_employment_information(employee):
