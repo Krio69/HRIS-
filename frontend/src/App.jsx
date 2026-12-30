@@ -44,6 +44,14 @@ const adminNavigation = [
   { id: "roles", label: "Roles and permissions", permission: "roles.view" },
 ];
 
+// Set while someone is signed in on this tab. A refresh keeps them signed in; leaving HRIS does not.
+const SIGNED_IN = "hris-signed-in";
+
+function isRefresh() {
+  return performance.getEntriesByType?.("navigation")[0]?.type === "reload"
+    && sessionStorage.getItem(SIGNED_IN) === "1";
+}
+
 export default function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -60,6 +68,11 @@ export default function App() {
   const loadSession = useCallback(async () => {
     try {
       await getCsrfToken();
+      if (!isRefresh()) {
+        sessionStorage.removeItem(SIGNED_IN);
+        await api("/api/auth/logout/", { method: "POST" });
+        return;
+      }
       const session = await api("/api/auth/me/");
       setUser(session.user);
     } catch (requestError) {
@@ -78,6 +91,15 @@ export default function App() {
       return;
     }
     loadSession();
+    // Going back and forward can restore the old screen from memory, so start again from sign-in.
+    function handlePageShow(event) {
+      if (!event.persisted) return;
+      sessionStorage.removeItem(SIGNED_IN);
+      setUser(null);
+      window.location.reload();
+    }
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
   }, [loadSession, pathname]);
 
   useEffect(() => {
@@ -110,6 +132,12 @@ export default function App() {
     return () => window.removeEventListener("resize", expandOnMobile);
   }, []);
 
+  function signIn(signedInUser) {
+    sessionStorage.setItem(SIGNED_IN, "1");
+    setError("");
+    setUser(signedInUser);
+  }
+
   async function signOut() {
     try {
       await api("/api/auth/logout/", { method: "POST" });
@@ -137,7 +165,7 @@ export default function App() {
     return <main className="p-8"><Skeleton className="mx-auto max-w-3xl" label="Loading your workspace…" rows={6} /></main>;
   }
   if (!user) {
-    return <LoginPage onLogin={setUser} initialError={error} />;
+    return <LoginPage onLogin={signIn} initialError={error} />;
   }
   if (user.must_change_password) {
     return <ChangePasswordPage user={user} onChanged={setUser} />;
