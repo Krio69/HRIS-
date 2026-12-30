@@ -1,0 +1,42 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.py[cod]
+backend/db.sqlite3
+backend/.pytest_cache/
+backend/staticfiles/
+frontend/node_modules/
+frontend/dist/
+.venv*/
+node_modules/
+.pytest_cache/
+
+# Databases and backups hold employee data and password hashes
+*.sqlite3
+*.sqlite3-*
+*.dump
+
+# Workbooks contain personal information
+*.xlsx
+
+# Other confidential or machine-specific files
+*.sqlite
+*.db
+*.sql
+*.bak
+*.log
+*backup*.json
+*.xls
+*.xlsm
+*.csv
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+credentials*.json
+service-account*.json
+.claude/settings.local.json
+backend/media/
