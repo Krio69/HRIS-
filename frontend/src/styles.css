@@ -386,12 +386,16 @@ input[type="radio"] {
   align-items: center;
   justify-content: center;
   background:
-    linear-gradient(rgb(var(--brand)), rgb(var(--brand))) top / 100% 6px no-repeat,
-    rgb(var(--navy));
-  padding: 2.5rem 1rem;
+    linear-gradient(90deg, rgb(var(--brand)), rgb(var(--brand-bright)), #f59e0b) top / 100% 5px no-repeat,
+    radial-gradient(45rem 34rem at 8% 100%, rgb(20 160 148 / 50%), transparent 70%),
+    radial-gradient(38rem 30rem at 100% 0%, rgb(245 158 11 / 24%), transparent 70%),
+    radial-gradient(40rem 32rem at 75% 110%, rgb(var(--accent) / 45%), transparent 70%),
+    url("/auth-pattern.svg") center / 360px 300px,
+    linear-gradient(135deg, rgb(var(--navy-dark)), rgb(var(--navy)) 55%, rgb(var(--navy-light)));
+  padding: 1.5rem 1rem;
 }
 
-.auth-screen > .panel {
+.auth-screen .panel {
   border-color: transparent;
   box-shadow: 0 24px 60px rgb(4 12 28 / 45%);
 }
