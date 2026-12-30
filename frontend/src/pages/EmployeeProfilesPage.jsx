@@ -149,6 +149,39 @@ function History({ userId }) {
   );
 }
 
+function PhoneLink({ number }) {
+  return <a className="font-semibold text-brand underline" href={`tel:${number.replace(/[^\d+]/g, "")}`}>{number}</a>;
+}
+
+/** The details needed first in an emergency, above the full profile. */
+function EmergencyCard({ values }) {
+  const phones = (...names) => {
+    const numbers = names.map((name) => values[name]).filter(Boolean);
+    if (numbers.length === 0) return "Not provided";
+    return numbers.map((number, index) => <span className="mr-3 inline-block" key={index}><PhoneLink number={number} /></span>);
+  };
+  const contact = [values.emergency_name, values.emergency_relation && `(${values.emergency_relation})`].filter(Boolean).join(" ");
+  const items = [
+    ["Emergency contact", contact || "Not provided"],
+    ["Emergency contact phone", phones("emergency_mobile", "emergency_telephone")],
+    ["Employee's phone", phones("contact_number", "official_mobile", "personal_telephone")],
+    ["Blood group", values.blood_group || "Not provided"],
+  ];
+  return (
+    <section className="rounded-xl border-2 border-danger/50 bg-danger-soft p-5" aria-label="In an emergency">
+      <h3 className="text-lg font-semibold text-danger">In an emergency</h3>
+      <dl className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {items.map(([label, value]) => (
+          <div className="min-w-0" key={label}>
+            <dt className="text-sm text-slate-600">{label}</dt>
+            <dd className="mt-1 break-words font-semibold">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
 const tabs = [["personal", "Personal Details"], ["overview", "Employee Overview"], ["history", "Change history"]];
 
 function ProfileDetail({ userId, permissions, onBack }) {
@@ -184,6 +217,7 @@ function ProfileDetail({ userId, permissions, onBack }) {
         </div>
         <CompletionBar completion={profile.completion} />
       </section>
+      <EmergencyCard values={profile.values} />
       {profile.status === "changes_requested" && (
         <p className="info-tile whitespace-pre-line">Waiting for corrections: {profile.hr_note}</p>
       )}

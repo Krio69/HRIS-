@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, getCsrfToken } from "../api.js";
 import BrandLogo from "../components/BrandLogo.jsx";
+import Credit from "../components/Credit.jsx";
 import PasswordField from "../components/PasswordField.jsx";
 
 export default function LoginPage({ onLogin, initialError = "" }) {
@@ -66,6 +67,7 @@ export default function LoginPage({ onLogin, initialError = "" }) {
           </button>
         </form>
         <a className="mt-5 inline-block text-sm font-medium text-brand" href="/forgot-password">Forgot Password?</a>
+        <Credit className="mt-6 border-t border-line pt-4" />
       </section>
     </main>
   );

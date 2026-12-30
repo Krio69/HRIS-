@@ -31,6 +31,7 @@ import OnlineSummary from "./components/OnlineSummary.jsx";
 import PresenceCard from "./components/PresenceCard.jsx";
 import BrandLogo from "./components/BrandLogo.jsx";
 import ConfirmDialog from "./components/ConfirmDialog.jsx";
+import Credit from "./components/Credit.jsx";
 import Icon from "./components/Icon.jsx";
 import Skeleton from "./components/Skeleton.jsx";
 import ToastViewport from "./components/ToastViewport.jsx";
@@ -489,6 +490,7 @@ export default function App() {
             </section>
           )}
         </main>
+        <footer className="px-4 pb-5"><Credit /></footer>
       </div>
       <ConfirmDialog />
       <ToastViewport />

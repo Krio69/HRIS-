@@ -38,6 +38,14 @@ async function openProfile(permissions = all) {
 describe("EmployeeProfilesPage", () => {
   afterEach(cleanup);
 
+  it("shows emergency details first, with numbers that can be called", async () => {
+    serve({ ...profile, values: { ...profile.values, emergency_name: "Sita", emergency_relation: "Mother", emergency_mobile: "98-0000 0001", blood_group: "" } });
+    const card = (await openProfile()).querySelector('[aria-label="In an emergency"]');
+    expect(card.textContent).toContain("Sita (Mother)");
+    expect(card.querySelector('a[href="tel:9800000001"]').textContent).toBe("98-0000 0001");
+    expect(card.textContent).toContain("Blood groupNot provided");
+  });
+
   it("requires a message before asking for corrections", async () => {
     const mock = serve();
     const view = await openProfile();
