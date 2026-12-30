@@ -3,8 +3,9 @@ import { api, getCsrfToken } from "../api.js";
 import BrandLogo from "../components/BrandLogo.jsx";
 import PasswordField from "../components/PasswordField.jsx";
 
-export default function ResetPasswordPage() {
-  const [email, setEmail] = useState("");
+// ForgotPasswordPage passes these after a code is requested; /reset-password opens the page without them.
+export default function ResetPasswordPage({ initialEmail = "", notice = "", onRequestAgain }) {
+  const [email, setEmail] = useState(initialEmail);
   const [otp, setOtp] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -45,6 +46,12 @@ export default function ResetPasswordPage() {
         <BrandLogo className="mx-auto mb-5 h-24 w-24" />
         <p className="eyebrow">Account recovery</p>
         <h1 className="mt-2 text-3xl font-semibold">Reset your password</h1>
+        {notice && (
+          <div className="mt-5 rounded-lg border-2 border-warning bg-warning-soft p-4 text-ink" role="status">
+            <p className="text-lg font-semibold">Check your email for a 6-digit code</p>
+            <p className="mt-1 text-sm">{notice} The code expires in 5 minutes. Check your spam folder too.</p>
+          </div>
+        )}
         <form className="mt-7 space-y-5" onSubmit={submit}>
           <label className="field-label">
             Organization Email
@@ -61,7 +68,8 @@ export default function ResetPasswordPage() {
             Six-digit recovery code
             <input
               autoComplete="one-time-code"
-              className="field-input"
+              autoFocus={Boolean(notice)}
+              className="field-input min-h-16 border-2 border-brand text-center text-3xl font-semibold tracking-[0.4em]"
               inputMode="numeric"
               maxLength="6"
               pattern="[0-9]{6}"
@@ -97,6 +105,11 @@ export default function ResetPasswordPage() {
             {busy ? "Updating…" : "Reset password"}
           </button>
         </form>
+        {onRequestAgain && (
+          <button className="button-secondary mt-3 w-full" disabled={busy} onClick={onRequestAgain} type="button">
+            Didn't get it? Request a new code
+          </button>
+        )}
         <a className="mt-5 inline-block text-sm font-medium text-brand" href="/">Return to sign in</a>
       </section>
     </main>

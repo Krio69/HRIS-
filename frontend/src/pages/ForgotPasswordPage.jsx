@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, getCsrfToken } from "../api.js";
 import BrandLogo from "../components/BrandLogo.jsx";
+import ResetPasswordPage from "./ResetPasswordPage.jsx";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -27,6 +28,10 @@ export default function ForgotPasswordPage() {
     }
   }
 
+  if (message) {
+    return <ResetPasswordPage initialEmail={email} notice={message} onRequestAgain={() => setMessage("")} />;
+  }
+
   return (
     <main className="auth-screen">
       <section className="panel w-full max-w-md">
@@ -46,17 +51,12 @@ export default function ForgotPasswordPage() {
               onChange={(event) => setEmail(event.target.value)}
             />
           </label>
-          {message && (
-            <div className="space-y-2" role="status">
-              <p className="success-message">{message}</p>
-              <a className="inline-block text-sm font-medium text-brand" href="/reset-password">Continue to enter recovery code</a>
-            </div>
-          )}
           {error && <p className="error-message" role="alert">{error}</p>}
           <button className="button-primary w-full" disabled={busy} type="submit">
             {busy ? "Requesting…" : "Request recovery code"}
           </button>
         </form>
+        <a className="button-secondary mt-3 w-full" href="/reset-password">I already have a code</a>
         <a className="mt-5 inline-block text-sm font-medium text-brand" href="/">Return to sign in</a>
       </section>
     </main>
