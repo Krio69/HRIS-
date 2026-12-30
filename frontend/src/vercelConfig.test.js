@@ -17,7 +17,12 @@ describe("vercel.mjs", () => {
     expect(fallback.test("/assets/old.js")).toBe(false);
   });
 
-  it.each(["", "http://backend.example.test", "backend.example.test", "https://backend.example.test/api"])(
+  it("uses the live backend when BACKEND_URL is not set", async () => {
+    const [api] = (await load("")).rewrites;
+    expect(api.destination).toBe("https://hris-sandy.vercel.app/api/$1");
+  });
+
+  it.each(["http://backend.example.test", "backend.example.test", "https://backend.example.test/api"])(
     "stops the build for the backend address %j",
     async (url) => {
       await expect(load(url)).rejects.toThrow("BACKEND_URL");

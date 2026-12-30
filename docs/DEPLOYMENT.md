@@ -139,7 +139,7 @@ Import the same repository a second time:
 | Node.js version | 22.x or newer |
 | Environment variable `BACKEND_URL` | `https://BACKEND`, with no path |
 
-The build stops with a clear message if `BACKEND_URL` is missing. If the final frontend address differs from `FRONTEND_BASE_URL`, correct that variable in the backend project and redeploy the backend.
+`BACKEND_URL` is optional: without it, `frontend/vercel.mjs` uses `https://hris-sandy.vercel.app`. The build stops if it is set to an invalid address. If the final frontend address differs from `FRONTEND_BASE_URL`, correct that variable in the backend project and redeploy the backend.
 
 ## Step 6: Check the live system
 

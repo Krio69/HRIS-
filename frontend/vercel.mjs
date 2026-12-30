@@ -6,16 +6,17 @@
 // the browser would break sign-in.
 const backend = (process.env.BACKEND_URL || "").trim().replace(/\/+$/, "");
 
-if (!/^https:\/\/[^/\s]+$/.test(backend)) {
+if (backend && !/^https:\/\/[^/\s]+$/.test(backend)) {
   throw new Error(
-    "Set BACKEND_URL in the Vercel frontend project to the backend's address, such as https://my-backend.vercel.app",
+    "BACKEND_URL must be the backend's address with no path, such as https://my-backend.vercel.app",
   );
 }
 
 export const config = {
   framework: "vite",
   rewrites: [
-    { source: "/api/(.*)", destination: `${backend}/api/$1` },
+    // Keep this a plain string: Vercel's project import rejects a computed destination.
+    { source: "/api/(.*)", destination: "https://hris-sandy.vercel.app/api/$1" },
     // Links from emails, such as /verify-email, open the single-page app. Missing assets stay 404.
     { source: "/((?!assets/).*)", destination: "/index.html" },
   ],
@@ -30,3 +31,6 @@ export const config = {
     },
   ],
 };
+
+// Optional: BACKEND_URL points this project at a different backend.
+if (backend) config.rewrites[0].destination = `${backend}/api/$1`;
