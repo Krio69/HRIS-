@@ -345,6 +345,8 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+# The Vercel function has no collected files, so WhiteNoise serves them from the installed apps.
+WHITENOISE_USE_FINDERS = DEBUG or ON_VERCEL
 STORAGES = {
     "default": {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
@@ -352,7 +354,7 @@ STORAGES = {
     "staticfiles": {
         "BACKEND": (
             "whitenoise.storage.CompressedManifestStaticFilesStorage"
-            if not DEBUG
+            if not (DEBUG or ON_VERCEL)
             else "whitenoise.storage.CompressedStaticFilesStorage"
         ),
     },
