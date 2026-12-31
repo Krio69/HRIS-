@@ -154,6 +154,34 @@ select {
 .stat-warning { --tone: 180 83 9; --tone-soft: rgb(var(--warning-soft) / 75%); }
 .stat-danger { --tone: var(--danger); --tone-soft: rgb(var(--danger-soft) / 75%); }
 
+/* Three lists share one form column, so they need less padding than a full-width one. */
+.bs-date { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr) minmax(0, 4fr); gap: 0.4rem; }
+.bs-date select.field-input { min-width: 0; padding-right: 1.3rem; padding-left: 0.5rem; background-position: right 0.3rem center; background-size: 0.9rem; }
+
+.combobox { position: relative; }
+.combobox .field-input { width: 100%; padding-right: 2.4rem; }
+.combobox > svg { position: absolute; top: 50%; right: 0.8rem; color: rgb(var(--brand)); pointer-events: none; transform: translateY(-50%); }
+.combobox-list {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 0.25rem);
+  right: 0;
+  left: 0;
+  max-height: 15rem;
+  overflow-y: auto;
+  border: 1px solid rgb(var(--line));
+  border-radius: 0.6rem;
+  background: #fff;
+  padding: 0.25rem;
+  box-shadow: 0 12px 32px rgb(16 34 66 / 18%);
+  font-weight: 400;
+}
+.combobox-list li { border-radius: 0.4rem; padding: 0.55rem 0.65rem; cursor: pointer; }
+.combobox-list li:hover,
+.combobox-list .combobox-active { background: rgb(var(--brand-soft)); }
+.combobox-list [aria-selected="true"] { font-weight: 600; }
+.combobox-list .combobox-empty { background: none; color: #64748b; cursor: default; }
+
 select.field-input {
   padding-right: 2.4rem;
   appearance: none;

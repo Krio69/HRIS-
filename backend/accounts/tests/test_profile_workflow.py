@@ -22,13 +22,23 @@ COMPLETE = {
     "father_first_name": "Ram", "father_last_name": "Person",
     "mother_first_name": "Sita", "mother_last_name": "Person",
     "grandfather_first_name": "Hari", "grandfather_last_name": "Person",
-    "temporary_municipality": "Thimi", "temporary_district": "Bhaktapur", "temporary_country": "Nepal",
-    "permanent_municipality": "Thimi", "permanent_district": "Bhaktapur", "permanent_country": "Nepal",
+    "nationality": "Nepali",
+    "permanent_country": "Nepal", "permanent_province": "Bagmati Province",
+    "permanent_district": "Bhaktapur", "permanent_municipality": "Madhyapur Thimi Municipality",
+    "permanent_ward_no": "3", "temporary_same": "Yes",
     "contact_number": "9800000000", "personal_email": "asha.home@example.test",
-    "emergency_name": "Sita Person", "emergency_relation": "Mother", "emergency_mobile": "9800000001",
+    "emergency_contacts": [
+        {"name": "Sita Person", "relation": "Mother", "phone": "9800000001"},
+        {"name": "Ram Person", "relation": "Father", "phone": "9800000002", "address": "Thimi"},
+    ],
+    "national_id_number": "123-456-789-0",
     "citizenship_number": "27-01-70-00001",
     "education": [
-        {"level": "Bachelors", "degree_name": "BBS", "university": "Tribhuvan University", "passed_year": "2022"}
+        {
+            "level": "Bachelor's", "degree_name": "BBS", "faculty": "Management",
+            "institution": "Shanker Dev Campus", "university": "Tribhuvan University (TU)",
+            "country": "Nepal", "status": "Completed", "passed_year": "2079",
+        }
     ],
     "training": [
         {"title": "Tax", "institute": "NRS", "from_date": "2024-01-01", "to_date": "2024-01-03"}
@@ -81,10 +91,10 @@ def test_the_form_covers_every_workbook_field_and_no_password():
     people = [f"{p}_{n}_name" for p in ("father", "mother", "grandfather", "spouse") for n in ("first", "middle", "last")]
     places = [
         f"{p}_{n}" for p in ("temporary", "permanent")
-        for n in ("house_no", "ward_no", "municipality", "district", "province", "country")
+        for n in ("street", "ward_no", "municipality", "district", "province", "country")
     ]
     documents = [
-        f"{p}_{n}" for p in ("citizenship", "passport", "driving_license")
+        f"{p}_{n}" for p in ("passport", "driving_license")
         for n in ("number", "issue_place", "issue_date", "valid_until")
     ]
     expected = {
@@ -92,17 +102,18 @@ def test_the_form_covers_every_workbook_field_and_no_password():
         "first_name", "middle_name", "last_name", "date_of_birth", "date_of_birth_bs",
         "marriage_anniversary", "blood_group", "gender", "religion", "ethnicity", "children_count",
         "mother_tongue", "other_languages", "contact_number", "personal_telephone", "personal_email",
-        "official_mobile", "official_telephone", "emergency_name", "emergency_relation",
-        "emergency_telephone", "emergency_mobile", "address", "pan_number", "nmb_account_holder",
+        "official_mobile", "official_telephone", "citizenship_number", "citizenship_issue_place",
+        "citizenship_issue_date", "address", "pan_number", "nmb_account_holder",
         "nmb_account_number", "nmb_branch", "other_account_holder", "other_account_number",
         "other_bank_name", "other_bank_branch",
     }
     assert expected <= set(FIELDS)
     rows = {name: {field["name"] for field in section["fields"]} for name, section in ENTRY_SECTIONS.items()}
     assert rows["education"] == {
-        "level", "degree_name", "faculty", "specialization", "university", "country", "grade",
-        "division", "passed_year",
+        "level", "degree_name", "faculty", "specialization", "institution", "university", "country",
+        "status", "passed_year", "grade",
     }
+    assert rows["emergency_contacts"] == {"name", "relation", "phone", "alternate_phone", "address"}
     assert rows["experience"] == {
         "from_date", "to_date", "position", "organization", "employer_address", "leaving_reason",
     }
@@ -113,7 +124,7 @@ def test_the_form_covers_every_workbook_field_and_no_password():
 def test_draft_is_kept_and_cannot_be_submitted_until_complete(employee):
     client = _client(employee)
     assert client.post(SUBMIT).status_code == 409
-    draft = client.put(MINE, {"religion": "Hindu"}, format="json").data
+    draft = client.put(MINE, {"religion": "Hinduism"}, format="json").data
     assert draft["status"] == "draft"
     assert 0 < draft["completion"]["percent"] < 100
     assert "father_first_name" in [item["field"] for item in draft["completion"]["missing"]]
@@ -122,7 +133,7 @@ def test_draft_is_kept_and_cannot_be_submitted_until_complete(employee):
     assert refused.status_code == 409
     assert "missing required" in refused.data["detail"]
     later = client.get(MINE).data
-    assert (later["status"], later["values"]["religion"]) == ("draft", "Hindu")
+    assert (later["status"], later["values"]["religion"]) == ("draft", "Hinduism")
 
 
 def test_submit_correct_and_approve_workflow(employee, hr):
@@ -138,7 +149,7 @@ def test_submit_correct_and_approve_workflow(employee, hr):
     assert client.get(MINE).data["hr_note"] == "Check your ward number"
 
     # Saving part of a correction keeps the request and its message in place.
-    partial = client.put(MINE, {"permanent_ward_no": "4"}, format="json").data
+    partial = client.put(MINE, {"permanent_street": "Balkumari"}, format="json").data
     assert (partial["status"], partial["hr_note"]) == ("changes_requested", "Check your ward number")
 
     second = client.post(SUBMIT).data
@@ -182,7 +193,7 @@ def test_viewer_without_sensitive_permission_gets_no_sensitive_values(employee):
     assert response.data["sensitive_hidden"] is True
     assert response.data["values"]["father_first_name"] == "Ram"
     body = response.content.decode()
-    for secret in (PAN, ACCOUNT, COMPLETE["citizenship_number"]):
+    for secret in (PAN, ACCOUNT, COMPLETE["national_id_number"]):
         assert secret not in body
     assert _review(viewer, employee, "2026-01-01T00:00:00Z").status_code == 403
 

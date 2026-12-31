@@ -74,7 +74,7 @@ describe("MyDetailsPage", () => {
     const mock = stubApi((path, { method }) => (method === "PUT" ? profile : unsaved));
     const view = await render(<MyDetailsPage />);
     await click(startsWith(view, "3. Education"));
-    await click(button(view, "+ Add education"));
+    await click(button(view, "+ Add another education"));
     await change(view.querySelector("#education-1-degree_name"), "MBA");
     await click(view.querySelector('[aria-label="Remove entry 1"]'));
     await click(button(view, "Save Draft"));

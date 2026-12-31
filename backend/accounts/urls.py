@@ -7,6 +7,7 @@ from accounts.personal_details_views import (
     EmployeeProfileReviewView,
     EmployeeProfilesView,
     MyPersonalDetailsView,
+    ProfileFormOptionsView,
     SubmitMyPersonalDetailsView,
 )
 from accounts.role_views import RoleDetailView, RolePermissionsView, RolesView
@@ -21,6 +22,7 @@ from accounts.views import (
 
 urlpatterns = [
     path("me/details/", MyPersonalDetailsView.as_view(), name="my-personal-details"),
+    path("me/details/options/", ProfileFormOptionsView.as_view(), name="profile-form-options"),
     path("me/details/submit/", SubmitMyPersonalDetailsView.as_view(), name="submit-my-personal-details"),
     path("profiles/", EmployeeProfilesView.as_view(), name="employee-profiles"),
     path("profiles/<int:user_id>/", EmployeeProfileDetailView.as_view(), name="employee-profile-detail"),

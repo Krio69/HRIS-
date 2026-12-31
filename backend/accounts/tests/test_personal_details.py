@@ -63,6 +63,13 @@ def test_login_email_cannot_be_changed():
         ("date_of_birth", "31/12/2000"),
         ("date_of_birth", "2999-01-01"),
         ("date_of_birth_bs", "2058-13-01"),
+        ("date_of_birth_bs", "2062-01-31"),  # Baisakh 2062 had 30 days.
+        ("nationality", "Atlantean"),
+        ("temporary_same", "maybe"),
+        ("national_id_number", "12345"),
+        ("permanent_ward_no", "36"),
+        ("emergency_contacts", [{"name": "Sita", "relation": "Neighbour"}]),
+        ("education", [{"passed_year": "2999"}]),
         ("gender", "Unlisted"),
         ("children_count", "-1"),
         ("pan_number", "12345"),
@@ -71,7 +78,7 @@ def test_login_email_cannot_be_changed():
         ("religion", {"nested": "value"}),
         ("education", "not a list"),
         ("education", [{"passed_year": "20"}]),
-        ("education", [{"level": "Masters"}] * 21),
+        ("education", [{"level": "Master's"}] * 21),
         ("experience", [{"from_date": "2024-02-01", "to_date": "2024-01-01"}]),
     ],
 )

@@ -155,16 +155,24 @@ function PhoneLink({ number }) {
 
 /** The details needed first in an emergency, above the full profile. */
 function EmergencyCard({ values }) {
-  const phones = (...names) => {
-    const numbers = names.map((name) => values[name]).filter(Boolean);
+  const phones = (...given) => {
+    const numbers = given.filter(Boolean);
     if (numbers.length === 0) return "Not provided";
     return numbers.map((number, index) => <span className="mr-3 inline-block" key={index}><PhoneLink number={number} /></span>);
   };
-  const contact = [values.emergency_name, values.emergency_relation && `(${values.emergency_relation})`].filter(Boolean).join(" ");
+  const contacts = values.emergency_contacts?.length ? values.emergency_contacts : [{}];
   const items = [
-    ["Emergency contact", contact || "Not provided"],
-    ["Emergency contact phone", phones("emergency_mobile", "emergency_telephone")],
-    ["Employee's phone", phones("contact_number", "official_mobile", "personal_telephone")],
+    ...contacts.map((contact, index) => [
+      `Emergency contact ${index + 1}`,
+      <>
+        <span className="block">
+          {[contact.name, contact.relation && `(${contact.relation})`].filter(Boolean).join(" ") || "Not provided"}
+        </span>
+        {contact.name && phones(contact.phone, contact.alternate_phone)}
+        {contact.address && <span className="block font-normal">{contact.address}</span>}
+      </>,
+    ]),
+    ["Employee's phone", phones(values.contact_number, values.official_mobile, values.personal_telephone)],
     ["Blood group", values.blood_group || "Not provided"],
   ];
   return (

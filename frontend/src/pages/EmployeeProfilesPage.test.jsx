@@ -39,9 +39,10 @@ describe("EmployeeProfilesPage", () => {
   afterEach(cleanup);
 
   it("shows emergency details first, with numbers that can be called", async () => {
-    serve({ ...profile, values: { ...profile.values, emergency_name: "Sita", emergency_relation: "Mother", emergency_mobile: "98-0000 0001", blood_group: "" } });
+    serve({ ...profile, values: { ...profile.values, emergency_contacts: [{ name: "Sita", relation: "Mother", phone: "98-0000 0001" }, { name: "Ram", relation: "Father", phone: "9800000002" }], blood_group: "" } });
     const card = (await openProfile()).querySelector('[aria-label="In an emergency"]');
     expect(card.textContent).toContain("Sita (Mother)");
+    expect(card.textContent).toContain("Ram (Father)");
     expect(card.querySelector('a[href="tel:9800000001"]').textContent).toBe("98-0000 0001");
     expect(card.textContent).toContain("Blood groupNot provided");
   });

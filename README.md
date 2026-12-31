@@ -178,11 +178,15 @@ Phase 2 does not implement reporting.
 
 - The first visit opens the employee information form, based on both workbooks in `docs/reference-forms/`. **Save Draft** accepts an incomplete form; **Submit for Review** needs every required field. Once anything is saved, the page shows **Personal Details** and **Employee Overview** instead.
 - Statuses: Not Started, Draft, Submitted for Review, Approved, and Changes Requested. Any change to a submitted or approved profile returns it to Draft, so an approval always covers exactly what HR reviewed.
+- Date of birth can be entered in Nepali (BS) or English (AD); the other is filled in and both are stored (`date_of_birth_bs`, `date_of_birth`). The form and the server use one table of month lengths, `backend/accounts/data/bs_month_lengths.json` (BS 2000 to 2089).
+- Addresses use Province, District and Municipality lists from `backend/accounts/data/nepal_places.json` (7, 77 and 753 entries). Another country switches to free text. Sources and licenses are in `backend/accounts/data/NOTICE.md`.
+- Before submitting, Nepali nationals need a National Identity Card number and other nationals need a passport number, country and expiry date. Everyone needs two emergency contacts and one education entry. Drafts can be incomplete.
+- Answers saved before these lists existed are kept as typed when they cannot be matched, and the form asks the employee to choose again.
 - All fields, required flags, and validation are defined once in `backend/accounts/profile_fields.py`. The workbook's office email password is deliberately not stored.
 - **Employee Profiles** lets HR search profiles, review submissions, update employment information, and see the change history. It uses `profiles.view`, `profiles.view_sensitive` (PAN, bank, and identification details), `profiles.review`, and `profiles.manage_employment`, granted to the HR Administrator and Super User groups. Supervisors and Department Heads have none of these. HR users cannot review their own profile or change their own employment information; platform superusers can.
 - The organization email is the sign-in name and is read-only on this page.
 - Only the owner and authorized HR users can read these details through the API. The audit log records which personal fields changed, not their values; employment changes include the old and new values.
-- Migrations: `accounts.0012_personaldetails`, `accounts.0014_employee_profile_workflow`, `accounts.0015_profile_permissions_and_drafts`, and `notifications.0006_profile_events`.
+- Migrations: `accounts.0012_personaldetails`, `accounts.0014_employee_profile_workflow`, `accounts.0015_profile_permissions_and_drafts`, `accounts.0016_nepal_profile_fields`, and `notifications.0006_profile_events`.
 
 ## Company calendar
 

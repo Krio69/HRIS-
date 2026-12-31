@@ -1,3 +1,4 @@
+import { displayValue, isVisible } from "../profileFields.js";
 import Icon from "./Icon.jsx";
 
 /** Split a section's fields into runs that share a group heading. */
@@ -42,7 +43,9 @@ export function SectionCard({ title, icon, sensitive = false, action, children }
   );
 }
 
-const fieldItems = (fields, values) => fields.map(({ name, label }) => ({ label, value: values[name] }));
+const fieldItems = (fields, values) => fields
+  .filter((field) => isVisible(field, values) || values[field.name])
+  .map((field) => ({ label: field.label, value: displayValue(field, values[field.name]) }));
 
 function SectionBody({ section, values, organizationEmail }) {
   if (section.entries) {
@@ -51,7 +54,7 @@ function SectionBody({ section, values, organizationEmail }) {
     return entries.map((entry, index) => (
       <div className="space-y-3" key={index}>
         <h4 className="font-semibold text-navy">
-          {entry.title || entry.position || entry.degree_name || `Entry ${index + 1}`}
+          {entry.title || entry.position || entry.degree_name || entry.name || `${section.item} ${index + 1}`}
         </h4>
         <DetailList items={fieldItems(section.fields, entry)} />
       </div>
@@ -59,6 +62,7 @@ function SectionBody({ section, values, organizationEmail }) {
   }
   return groupFields(section.fields).map((group) => {
     const items = fieldItems(group.fields, values);
+    if (items.length === 0) return null;
     if (group.title === "Official contact") items.push({ label: "Official email", value: organizationEmail });
     return (
       <div className="space-y-3" key={group.title || section.id}>
@@ -106,8 +110,10 @@ export function EmployeeOverviewView({ profile, employmentAction }) {
           { label: "Personal email", value: values.personal_email },
           { label: "Official email", value: profile.organization_email },
           {
-            label: "Emergency contact",
-            value: [values.emergency_name, values.emergency_relation, values.emergency_mobile].filter(Boolean).join(" · "),
+            label: "Emergency contacts",
+            value: (values.emergency_contacts || [])
+              .map((contact) => [contact.name, contact.relation, contact.phone].filter(Boolean).join(" · "))
+              .join("\n"),
           },
         ]} />
       </SectionCard>

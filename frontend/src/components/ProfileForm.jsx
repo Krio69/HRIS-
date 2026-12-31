@@ -1,96 +1,209 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
+import {
+  NEPAL, YES, adToBs, bsToAd, holds, isRequired, isVisible, withDefaults, yearLabel,
+} from "../profileFields.js";
+import BsDatePicker from "./BsDatePicker.jsx";
+import Combobox from "./Combobox.jsx";
 import Icon from "./Icon.jsx";
 import { CompletionBar, SectionCard, groupFields } from "./ProfileSections.jsx";
 import { confirmAction } from "./dialogs.js";
 
 const DETAILS_URL = "/api/accounts/me/details/";
+const FIRST_PASSED_YEAR = 2040;
 const inputTypes = { email: "email", phone: "tel", date: "date" };
-const hints = { bs_date: "YYYY-MM-DD", year: "YYYY", pan: "9 digits" };
+const hints = { pan: "9 digits", national_id: "123-456-789-0" };
+const abroadLabels = { province: "State / province", district: "District / county", municipality: "City / town" };
+const ADDRESS = /^(permanent|temporary)_(country|province|district)$/;
+const addressParts = ["country", "province", "district", "municipality", "ward_no"];
 
-function Field({ field, id, value, error, onChange }) {
+/** The answers a field accepts, or null when it is not a list. */
+function listFor(field, values, options) {
+  if (field.type === "bs_year") {
+    const latest = options?.bs_year || 0;
+    return Array.from({ length: Math.max(0, latest - FIRST_PASSED_YEAR + 1) }, (_, index) => String(latest - index));
+  }
+  if (["select", "search", "suggest"].includes(field.type)) {
+    return field.source ? options?.[field.source] : field.choices;
+  }
+  if (!abroadLabels[field.type]) return null;
+  const answer = (part) => values[field.name.replace(field.type, part)];
+  if ((answer("country") || NEPAL) !== NEPAL) return null;
+  const provinces = options?.places;
+  if (field.type === "province") return provinces && Object.keys(provinces);
+  const districts = provinces?.[answer("province")] || {};
+  return field.type === "district" ? Object.keys(districts) : districts[answer("district")] || [];
+}
+
+function Field({ field, id, values, options, error, onChange }) {
+  const value = values[field.name] || "";
+  const list = listFor(field, values, options);
+  const label = list === null && abroadLabels[field.type] ? abroadLabels[field.type] : field.label;
+  // An answer saved before these lists existed stays visible until a listed one is chosen.
+  const outdated = list?.length > 0 && value && field.type !== "suggest" && !list.includes(value)
+    && field.type !== "bs_year";
   const attributes = {
     id,
-    className: "field-input",
-    value: value || "",
-    "aria-invalid": Boolean(error),
-    "aria-describedby": error ? `${id}-error` : undefined,
-    onChange: (event) => onChange(event.target.value),
+    "aria-invalid": Boolean(error || outdated),
+    "aria-describedby": error || outdated ? `${id}-error` : undefined,
   };
+  const input = { ...attributes, className: "field-input", value, onChange: (event) => onChange(event.target.value) };
+  const waitingFor = { district: "province", municipality: "district" }[field.type];
+  let control;
+  if (field.type === "checkbox") {
+    return (
+      <label className="flex items-center gap-3 text-sm font-semibold sm:col-span-2 xl:col-span-3">
+        <input
+          {...attributes}
+          type="checkbox"
+          checked={value === YES}
+          onChange={(event) => onChange(event.target.checked ? YES : "")}
+        />
+        {field.label}
+      </label>
+    );
+  }
+  if (["select", "bs_year"].includes(field.type) || (field.type === "province" && list !== null)) {
+    const choices = list || [];
+    control = (
+      <select {...input}>
+        <option value="">Select…</option>
+        {(value && !choices.includes(value) ? [value, ...choices] : choices).map((choice) => (
+          <option key={choice} value={choice}>{field.type === "bs_year" ? yearLabel(choice) : choice}</option>
+        ))}
+      </select>
+    );
+  } else if (list !== null) {
+    control = waitingFor && !list?.length && !value ? (
+      <input {...input} disabled placeholder={`Choose the ${waitingFor} first`} />
+    ) : (
+      <Combobox
+        {...attributes}
+        value={value}
+        options={list || []}
+        allowOther={field.type === "suggest"}
+        onChange={onChange}
+      />
+    );
+  } else if (field.type === "bs_date") {
+    control = (
+      <BsDatePicker
+        {...attributes}
+        label={field.label}
+        value={value}
+        months={options?.bs_months}
+        lastYear={options?.bs_year}
+        onChange={onChange}
+      />
+    );
+  } else if (field.type === "textarea") {
+    control = <textarea {...input} rows="4" maxLength={field.max_length} />;
+  } else {
+    control = (
+      <input
+        {...input}
+        type={inputTypes[field.type] || "text"}
+        inputMode={["number", "pan"].includes(field.type) ? "numeric" : undefined}
+        maxLength={field.type === "date" ? undefined : field.max_length}
+        placeholder={hints[field.type]}
+      />
+    );
+  }
   return (
     <div className={`field-label ${field.type === "textarea" ? "sm:col-span-2 xl:col-span-3" : ""}`}>
       <label htmlFor={id}>
-        {field.label}{field.required && <span className="text-danger"> *</span>}
+        {label}{isRequired(field, values) && <span className="text-danger"> *</span>}
       </label>
-      {field.type === "choice" && (
-        <select {...attributes}>
-          <option value="">Select…</option>
-          {field.choices.map((choice) => <option key={choice} value={choice}>{choice}</option>)}
-        </select>
+      {control}
+      {(error || outdated) && (
+        <span className="text-sm font-normal text-danger" id={`${id}-error`}>
+          {error || "This saved answer is not on the list. Please choose again."}
+        </span>
       )}
-      {field.type === "textarea" && <textarea {...attributes} rows="4" maxLength={field.max_length} />}
-      {!["choice", "textarea"].includes(field.type) && (
-        <input
-          {...attributes}
-          type={inputTypes[field.type] || "text"}
-          inputMode={["number", "year", "pan"].includes(field.type) ? "numeric" : undefined}
-          maxLength={field.type === "date" ? undefined : field.max_length}
-          placeholder={hints[field.type]}
-        />
-      )}
-      {error && <span className="text-sm font-normal text-danger" id={`${id}-error`}>{error}</span>}
     </div>
   );
 }
 
-function EntryList({ section, entries, errors, onChange }) {
+function EntryList({ section, entries, errors, options, onChange }) {
+  const blank = () => withDefaults(section.fields, {});
+  const minimum = section.min_entries || 0;
+  // Always offer the required number of entries; the server drops the ones left blank.
+  const rows = [...entries, ...Array.from({ length: Math.max(0, minimum - entries.length) }, blank)];
   const update = (index, name, value) => onChange(
-    entries.map((entry, position) => (position === index ? { ...entry, [name]: value } : entry)),
+    rows.map((entry, position) => (position === index ? { ...entry, [name]: value } : entry)),
   );
   return (
     <div className="space-y-4">
       {errors?.length > 0 && (
         <ul className="error-message" role="alert">{errors.map((message) => <li key={message}>{message}</li>)}</ul>
       )}
-      {entries.length === 0 && <p className="info-tile text-slate-600">Nothing added yet.</p>}
-      {entries.map((entry, index) => (
+      {rows.length === 0 && <p className="info-tile text-slate-600">Nothing added yet.</p>}
+      {rows.map((entry, index) => (
         <fieldset className="info-tile" key={index}>
-          <legend className="sr-only">{section.title}, entry {index + 1}</legend>
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <p className="font-semibold text-navy">Entry {index + 1}</p>
-            <button
-              className="button-small text-danger"
-              type="button"
-              aria-label={`Remove entry ${index + 1}`}
-              onClick={() => onChange(entries.filter((_, position) => position !== index))}
-            >
-              Remove
-            </button>
+          <legend className="sr-only">{section.item} {index + 1}</legend>
+          <div className="mb-3 flex min-h-11 items-center justify-between gap-3">
+            <p className="font-semibold text-navy">{section.item} {index + 1}</p>
+            {rows.length > minimum && (
+              <button
+                className="button-small text-danger"
+                type="button"
+                aria-label={`Remove entry ${index + 1}`}
+                onClick={() => onChange(rows.filter((_, position) => position !== index))}
+              >
+                Remove
+              </button>
+            )}
           </div>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {section.fields.map((field) => (
+            {section.fields.filter((field) => isVisible(field, entry)).map((field) => (
               <Field
                 key={field.name}
                 field={field}
                 id={`${section.id}-${index}-${field.name}`}
-                value={entry[field.name]}
+                values={entry}
+                options={options}
                 onChange={(value) => update(index, field.name, value)}
               />
             ))}
           </div>
         </fieldset>
       ))}
-      <button className="button-secondary" type="button" onClick={() => onChange([...entries, {}])}>
-        + Add {section.title.toLowerCase()}
+      <button className="button-secondary" type="button" onClick={() => onChange([...rows, blank()])}>
+        + Add {rows.length > 0 ? "another " : ""}{section.item.toLowerCase()}
       </button>
     </div>
+  );
+}
+
+/** One titled group. Groups that rarely apply, such as a Nepali's passport, start folded. */
+function FieldGroup({ group, title, values, hasError, children }) {
+  const { collapsed_if: collapsedIf } = group.fields[0];
+  const [startOpen] = useState(() => group.fields.some((field) => values[field.name]));
+  if (collapsedIf && holds(collapsedIf, values)) {
+    return (
+      <details className="rounded-lg border border-line p-4" open={startOpen || hasError || undefined}>
+        <summary className="cursor-pointer font-semibold text-navy">{title} (optional)</summary>
+        <div className="mt-4">{children}</div>
+      </details>
+    );
+  }
+  return (
+    <fieldset>
+      <legend className={group.title ? "mb-3 font-semibold text-navy" : "sr-only"}>{title}</legend>
+      {children}
+    </fieldset>
   );
 }
 
 /** The complete employee form, shown one section at a time. Partial drafts can be saved. */
 export default function ProfileForm({ profile, startSection, onSaved, onClose }) {
   const { sections } = profile;
-  const [values, setValues] = useState(profile.values);
+  const fillIn = (saved) => withDefaults(
+    sections.filter((section) => !section.entries).flatMap((section) => section.fields), saved,
+  );
+  const [values, setValues] = useState(() => fillIn(profile.values));
+  const [options, setOptions] = useState(null);
+  const [optionsError, setOptionsError] = useState("");
   const [completion, setCompletion] = useState(profile.completion);
   const [activeId, setActiveId] = useState(startSection || sections[0].id);
   const [dirty, setDirty] = useState(false);
@@ -115,22 +228,45 @@ export default function ProfileForm({ profile, startSection, onSaved, onClose })
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
+  const loadOptions = useCallback(async () => {
+    setOptionsError("");
+    try {
+      setOptions(await api(`${DETAILS_URL}options/`));
+    } catch (requestError) {
+      setOptionsError(requestError.message);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadOptions();
+  }, [loadOptions]);
+
   function open(id) {
     setActiveId(id);
     topRef.current?.scrollIntoView?.({ block: "start" });
   }
 
-  function change(name, value) {
-    setValues((current) => ({ ...current, [name]: value }));
-    setFieldErrors(({ [name]: _cleared, ...others }) => others);
-    setDirty(true);
-  }
-
-  function copyPermanentAddress() {
-    const copied = Object.keys(values)
-      .filter((name) => name.startsWith("permanent_"))
-      .map((name) => [name.replace("permanent_", "temporary_"), values[name]]);
-    setValues((current) => ({ ...current, ...Object.fromEntries(copied) }));
+  function change(name, value, field = {}) {
+    const changes = { [name]: value };
+    if (field.linked) {
+      changes[field.linked] = field.type === "bs_date"
+        ? bsToAd(value, options?.bs_months)
+        : adToBs(value, options?.bs_months);
+    }
+    // A new country, province or district makes the parts below it wrong.
+    const [, prefix, part] = name.match(ADDRESS) || [];
+    if (part) {
+      addressParts.slice(addressParts.indexOf(part) + 1).forEach((below) => { changes[`${prefix}_${below}`] = ""; });
+    }
+    setValues((current) => {
+      if (name === "temporary_same") {
+        Object.keys(current).filter((key) => key.startsWith("permanent_")).forEach((key) => {
+          changes[key.replace("permanent_", "temporary_")] = current[key];
+        });
+      }
+      return { ...current, ...changes };
+    });
+    setFieldErrors((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !(key in changes))));
     setDirty(true);
   }
 
@@ -144,7 +280,7 @@ export default function ProfileForm({ profile, startSection, onSaved, onClose })
         body: JSON.stringify(values),
         successToast: submit ? undefined : "Your draft has been saved.",
       });
-      setValues(saved.values);
+      setValues(fillIn(saved.values));
       setCompletion(saved.completion);
       setDirty(false);
       if (!submit) {
@@ -226,6 +362,12 @@ export default function ProfileForm({ profile, startSection, onSaved, onClose })
 
       <div className="min-w-0 scroll-mt-24 space-y-5" ref={topRef}>
         {error && <p className="error-message" role="alert">{error}</p>}
+        {optionsError && (
+          <p className="error-message flex flex-wrap items-center gap-3" role="alert">
+            The dropdown lists could not be loaded. {optionsError}
+            <button className="button-small" type="button" onClick={loadOptions}>Try again</button>
+          </p>
+        )}
         <SectionCard title={active.title} icon={active.icon} sensitive={active.sensitive}>
           {active.note && <p className="text-sm text-slate-600">{active.note}</p>}
           {showMissing && missingHere.length > 0 && (
@@ -238,25 +380,27 @@ export default function ProfileForm({ profile, startSection, onSaved, onClose })
               section={active}
               entries={values[active.entries]}
               errors={fieldErrors[active.entries]}
+              options={options}
               onChange={(entries) => change(active.entries, entries)}
             />
-          ) : groupFields(active.fields).map((group) => (
-            <fieldset key={group.title || active.id}>
-              <legend className={group.title ? "mb-3 font-semibold text-navy" : "sr-only"}>{group.title || active.title}</legend>
-              {group.title === "Temporary address" && (
-                <button className="button-small mb-4" type="button" onClick={copyPermanentAddress}>
-                  Copy from permanent address
-                </button>
-              )}
+          ) : groupFields(active.fields.filter((field) => isVisible(field, values))).map((group) => (
+            <FieldGroup
+              key={group.title || active.id}
+              group={group}
+              title={group.title || active.title}
+              values={values}
+              hasError={group.fields.some((field) => fieldErrors[field.name])}
+            >
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {group.fields.map((field) => (
                   <Field
                     key={field.name}
                     field={field}
                     id={`profile-${field.name}`}
-                    value={values[field.name]}
+                    values={values}
+                    options={options}
                     error={fieldErrors[field.name]?.[0]}
-                    onChange={(value) => change(field.name, value)}
+                    onChange={(value) => change(field.name, value, field)}
                   />
                 ))}
                 {group.title === "Official contact" && (
@@ -267,7 +411,7 @@ export default function ProfileForm({ profile, startSection, onSaved, onClose })
                   </label>
                 )}
               </div>
-            </fieldset>
+            </FieldGroup>
           ))}
           <div className="flex justify-between gap-3 border-t border-line pt-4">
             <button className="button-small" type="button" disabled={position === 0} onClick={() => open(sections[position - 1].id)}>Previous</button>

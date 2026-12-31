@@ -6,6 +6,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.form_options import form_options
 from accounts.models import EmployeeProfile, PersonalDetails, User
 from accounts.permissions import HasCompletedInitialPasswordChange, HasRequiredPermission
 from accounts.personal_details_services import (
@@ -53,6 +54,13 @@ class MyPersonalDetailsView(ProfileAPIView):
             raise serializers.ValidationError({"detail": "Send the profile fields as an object."})
         user = save_personal_details(actor=request.user, values=request.data)
         return Response(profile_payload(user, include_sensitive=True))
+
+
+class ProfileFormOptionsView(ProfileAPIView):
+    """The country, Nepal address and calendar lists. They hold no personal data."""
+
+    def get(self, request):
+        return Response(form_options())
 
 
 class SubmitMyPersonalDetailsView(ProfileAPIView):
