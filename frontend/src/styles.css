@@ -1399,6 +1399,10 @@ body:has(.chat-widget) .toast-viewport { bottom: calc(max(1rem, env(safe-area-in
   font-weight: 600;
 }
 
+.chat-seen { font-size: 0.72rem; color: rgb(71 85 105); overflow-wrap: anywhere; }
+.chat-message-mine .chat-seen { text-align: right; }
+.chat-seen button { color: rgb(var(--brand-dark)); font-weight: 600; text-decoration: underline; }
+
 .chat-reply-button:hover { background: rgb(var(--brand-soft)); }
 
 /* Touch screens have no hover, so the button always shows there. */

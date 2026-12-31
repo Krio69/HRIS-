@@ -6,6 +6,7 @@ import Icon from "./Icon.jsx";
 const ROOM_URL = "/api/messages/everyone/";
 const NEAR_END = 40;
 const MAX_SUGGESTIONS = 6;
+const MAX_SEEN_NAMES = 2;
 
 function Quote({ reply }) {
   if (reply.deleted) return <span className="chat-quote italic">Original message deleted</span>;
@@ -17,7 +18,40 @@ function Quote({ reply }) {
   );
 }
 
-function Message({ message, onReply }) {
+/** Who has read a message. Long lists open on click. */
+function SeenBy({ message, reads }) {
+  const [showAll, setShowAll] = useState(false);
+  const line = useRef(null);
+  const names = reads
+    .filter((reader) => (
+      reader.id !== message.sender.id
+      && reader.last_read_id >= message.id
+      && new Date(reader.joined_at) <= new Date(message.created_at)
+    ))
+    .map((reader) => reader.name);
+  const hidden = names.length - MAX_SEEN_NAMES;
+
+  useEffect(() => {
+    if (showAll) line.current?.scrollIntoView?.({ block: "nearest" });
+  }, [showAll]);
+
+  if (!names.length) return null;
+  return (
+    <p className="chat-seen" ref={line} aria-live="off">
+      Seen by {(showAll ? names : names.slice(0, MAX_SEEN_NAMES)).join(", ")}
+      {hidden > 0 && (
+        <>
+          {" "}
+          <button type="button" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+            {showAll ? "Show less" : `and ${hidden} more`}
+          </button>
+        </>
+      )}
+    </p>
+  );
+}
+
+function Message({ message, onReply, reads }) {
   const { sender, mine } = message;
   return (
     <div className={`chat-message ${mine ? "chat-message-mine" : ""}`}>
@@ -46,6 +80,7 @@ function Message({ message, onReply }) {
           <Icon name="reply" className="h-3.5 w-3.5" /> Reply
         </button>
       </div>
+      {reads && <SeenBy message={message} reads={reads} />}
     </div>
   );
 }
@@ -62,6 +97,8 @@ export default function EveryoneRoom({
   const [chosen, setChosen] = useState(0);
   const list = useRef(null);
   const newest = messages?.at(-1);
+  const myNewest = messages?.findLast((message) => message.mine);
+  const readsKey = JSON.stringify(room?.reads?.map((reader) => reader.last_read_id));
 
   useEffect(() => {
     // Without the names, @ still works when typed in full.
@@ -77,6 +114,11 @@ export default function EveryoneRoom({
     // Someone reading older messages is not pulled away from them.
     if (atEnd || newest?.mine) scrollToEnd();
   }, [newest?.id]);
+
+  useEffect(() => {
+    // A new "Seen by" line must not push the end out of view.
+    if (atEnd) scrollToEnd();
+  }, [readsKey]);
 
   useEffect(() => {
     if (newest && room?.unread > 0 && atEnd && !document.hidden) onRead(newest.id);
@@ -164,7 +206,15 @@ export default function EveryoneRoom({
       >
         {!messages && !offline && <p className="chat-empty">Loading…</p>}
         {messages && !messages.length && <p className="chat-empty">Say hello to everyone in the company.</p>}
-        {(messages || []).map((message) => <Message key={message.id} message={message} onReply={reply} />)}
+        {(messages || []).map((message) => (
+          <Message
+            key={message.id}
+            message={message}
+            onReply={reply}
+            // Only under the newest message and your own newest one, to keep the chat readable.
+            reads={message === newest || message === myNewest ? room?.reads : null}
+          />
+        ))}
       </div>
       {!atEnd && room?.unread > 0 && (
         <button type="button" className="chat-new-messages" onClick={scrollToEnd}>New messages</button>

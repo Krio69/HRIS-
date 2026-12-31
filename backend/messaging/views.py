@@ -11,6 +11,7 @@ from messaging.room_services import (
     mark_room_read,
     member_names,
     new_room_messages,
+    read_markers,
     room_summary,
     send_room_message,
 )
@@ -84,6 +85,7 @@ class ChatPollView(APIView):
         room["messages"] = None if after is None else RoomMessageSerializer(
             new_room_messages(membership, after), many=True, context={"request": request}
         ).data
+        room["reads"] = None if after is None else read_markers(membership)
         return room
 
 

@@ -44,6 +44,7 @@ function serve() {
         latest: last ? { id: last.id, mine: last.mine, sender_name: "Sita", text: last.message_text } : null,
         alert: server.alert && server.alert.id > server.read ? server.alert : null,
         messages: body.room_after === undefined ? null : server.messages.filter((item) => item.id > body.room_after),
+        reads: body.room_after === undefined ? null : server.reads,
       },
     };
   });
@@ -83,7 +84,7 @@ describe("Everyone room", () => {
     vi.spyOn(document, "hidden", "get").mockReturnValue(false);
     calls = [];
     toasts = [];
-    server = { messages: [note(1, "Lunch is ready")], read: 0, direct: 0, directId: 1, alert: null };
+    server = { messages: [note(1, "Lunch is ready")], read: 0, direct: 0, directId: 1, alert: null, reads: [] };
     window.addEventListener("hris:toast", onToast);
     serve();
   });
@@ -208,6 +209,21 @@ describe("Everyone room", () => {
     expect(view.querySelector("h2").textContent).toBe("Sita Rai");
     await nextPoll();
     expect(calls.at(-1).body).toEqual({ person_id: 5, after: 0 });
+  });
+
+  it("shows who has seen the newest message and your own newest message", async () => {
+    const reader = (id, name, last_read_id, joined_at = "2026-12-01T00:00:00Z") => ({ id, name, last_read_id, joined_at });
+    server.messages.push(note(2, "Mine", { mine: true, sender: { id: 1, name: "Me", detail: "" } }), note(3, "Newest"));
+    server.reads = [reader(5, "Sita Rai", 3), reader(6, "Ram Thapa", 2), reader(7, "Late Joiner", 3, "2026-12-31T00:00:00Z")];
+    const view = await open();
+    const seen = () => [...view.querySelectorAll(".chat-seen")].map((item) => item.textContent);
+    // Not the sender of a message, nor someone who joined after it.
+    expect(seen()).toEqual(["Seen by Sita Rai, Ram Thapa"]);
+    server.reads = [reader(5, "Sita Rai", 3), reader(6, "Ram Thapa", 3), reader(8, "Gita KC", 3), reader(9, "Hari Lama", 2)];
+    await nextPoll();
+    expect(seen()).toEqual(["Seen by Sita Rai, Ram Thapa and 2 more", "Seen by Ram Thapa, Gita KC"]);
+    await click(button(view, "and 2 more"));
+    expect(seen()[0]).toBe("Seen by Sita Rai, Ram Thapa, Gita KC, Hari Lama Show less");
   });
 
   it("suggests names after @ and inserts the chosen one", async () => {

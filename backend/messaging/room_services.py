@@ -122,6 +122,22 @@ def mark_room_read(membership: ChatRoomMember, message_id: int) -> int:
     return _unread(membership).count()
 
 
+def read_markers(membership: ChatRoomMember) -> list[dict]:
+    """How far every other active member has read, for "Seen by"."""
+    others = _active_members(membership.room).exclude(user_id=membership.user_id)
+    markers = [
+        {
+            "id": member.user_id,
+            "name": display_name(member.user),
+            "last_read_id": member.last_read_message_id,
+            # Joining marks older messages as read, so those must not count as seen.
+            "joined_at": member.joined_at,
+        }
+        for member in others.select_related("user")
+    ]
+    return sorted(markers, key=lambda marker: marker["name"].casefold())
+
+
 def member_names(membership: ChatRoomMember) -> list[dict]:
     """Every other active member."""
     others = _active_members(membership.room).exclude(user_id=membership.user_id)

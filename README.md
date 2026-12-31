@@ -162,6 +162,7 @@ Phase 2 does not implement reporting.
 - Signed-in staff can message each other from the chat bubble at the bottom right of every page. Only the two people in a direct conversation can read it in HRIS.
 - **Everyone** is one company-wide room, pinned above the direct messages. Every active employee is a member, and new accounts join automatically. All members can read everything in it.
 - In the room, people can reply to a message or mention someone with `@` and their name. Only a reply or a mention shows a pop-up; other room messages just add to the unread badge.
+- **Seen by** appears under the newest room message and under your own newest one, with the names of the people who have read it. Every member can see these names.
 - Room messages arrive with the same 4-second request as direct messages. The room's own endpoints are `POST /api/messages/everyone/` (send), `POST /api/messages/everyone/read/`, and `GET /api/messages/everyone/members/`.
 - The page asks for news every 4 seconds with `POST /api/messages/poll/`, because the Vercel deployment cannot hold WebSocket connections. It stops while the tab is hidden, and new messages appear when the person returns.
 - Chat shows someone as online while they are checked in with **I'm Online**, or while they have HRIS open on screen (seen in the last 30 seconds).

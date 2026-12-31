@@ -260,6 +260,20 @@ def test_membership_does_not_keep_an_unused_account_but_messages_do(asha, bina):
     assert _room(admin, room_after=0)["messages"][0]["sender"]["name"] == "Bina Person"
 
 
+def test_read_markers_show_how_far_others_have_read(asha, bina):
+    first = _say(asha)["id"]
+    _user("Gone", is_active=False)
+    assert _room(asha)["reads"] is None
+    assert [(r["name"], r["last_read_id"]) for r in _room(asha, room_after=0)["reads"]] == [("Bina Person", 0)]
+    _read(bina, first)
+    assert _room(asha, room_after=first)["reads"][0]["last_read_id"] == first
+    # Someone who joins later has not seen the older message.
+    _user("Late")
+    late = _room(asha, room_after=first)["reads"][1]
+    assert late["name"] == "Late Person"
+    assert late["joined_at"] > ChatRoomMessage.objects.get(pk=first).created_at
+
+
 def test_poll_cost_does_not_grow_with_messages(asha, bina, django_assert_max_num_queries):
     _say(asha)
     client = APIClient()
@@ -267,5 +281,5 @@ def test_poll_cost_does_not_grow_with_messages(asha, bina, django_assert_max_num
     client.post(POLL, {"room_after": 0}, format="json")
     for _ in range(5):
         _say(asha, "More", reply_to=ChatRoomMessage.objects.first().pk)
-    with django_assert_max_num_queries(14):
+    with django_assert_max_num_queries(15):
         client.post(POLL, {"room_after": 0}, format="json")
