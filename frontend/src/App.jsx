@@ -29,6 +29,7 @@ import EmployeeProfilesPage from "./pages/EmployeeProfilesPage.jsx";
 import CompanyCalendarPage from "./pages/CompanyCalendarPage.jsx";
 import OnlineSummary from "./components/OnlineSummary.jsx";
 import PresenceCard from "./components/PresenceCard.jsx";
+import ChatWidget from "./components/ChatWidget.jsx";
 import BrandLogo from "./components/BrandLogo.jsx";
 import ConfirmDialog from "./components/ConfirmDialog.jsx";
 import Credit from "./components/Credit.jsx";
@@ -490,8 +491,9 @@ export default function App() {
             </section>
           )}
         </main>
-        <footer className="px-4 pb-5"><Credit /></footer>
+        <footer className="px-4 pb-24"><Credit /></footer>
       </div>
+      <ChatWidget pageTitle={visibleNavigation.find((item) => item.id === activePage)?.label} />
       <ConfirmDialog />
       <ToastViewport />
     </div>

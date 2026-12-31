@@ -11,6 +11,7 @@ Employee work-management and HRIS system. Phases 2 through 4 add planning, revie
 - `backend/planning`, `backend/review`, `backend/notifications`: employee planning, supervisor review, and in-app notifications
 - `backend/attendance`, `backend/evaluation`: attendance and performance scoring
 - `backend/presence`: online check-in/check-out sessions, separate from official attendance
+- `backend/messaging`: private staff chat and its live online list, separate from check-in/check-out
 - `backend/leave`: configurable leave types, requests, decisions, and scoped review
 - `backend/reporting`: role-scoped dashboards, timeliness reports, and Excel exports
 
@@ -155,6 +156,13 @@ Phase 2 does not implement reporting.
 - Approved applications remain separate records, but are incorporated into daily attendance suggestions and the centralized monthly attendance calculation. Approval/cancellation refreshes the affected monthly attendance version and does not change a finalized evaluation snapshot.
 - Four initial leave types (Annual, Sick, Casual, Unpaid) are seeded by migration. Platform superusers can add types and update labels or deactivate types in Django admin; types cannot be deleted and codes are immutable.
 - New additive migrations are `accounts.0008_alter_user_options`, `leave.0001_initial`, and `notifications.0004_alter_notification_event`. Stage 1 also adds `notifications.0003_notification_dedupe_key_notification_email_category_and_more`. The reversible `accounts.0010_remove_department_head_global_scope_permissions` migration removes only organization-wide attendance and reporting grants from the Department Head group. Apply migrations only after backing up any database with existing data.
+
+## Staff chat
+
+- Signed-in staff can message each other from the chat bubble at the bottom right of every page. Only the two people in a conversation can read it in HRIS.
+- The page asks for news every 4 seconds with `POST /api/messages/poll/`, because the Vercel deployment cannot hold WebSocket connections. It stops while the tab is hidden, so that person shows as offline after 30 seconds.
+- Each person can send 30 messages a minute (`THROTTLE_STAFF_MESSAGE`). Opening a conversation shows the last 100 messages and anything unread.
+- Migration: `messaging.0001_initial`. Apply it before running this version: signing out also uses the new tables.
 
 ## Online presence
 

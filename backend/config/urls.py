@@ -9,6 +9,7 @@ urlpatterns = [
     path("api/planning/", include("planning.urls")),
     path("api/review/", include("review.urls")),
     path("api/notifications/", include("notifications.urls")),
+    path("api/messages/", include("messaging.urls")),
     path("api/attendance/", include("attendance.urls")),
     path("api/presence/", include("presence.urls")),
     path("api/calendar/", include("calendar_app.urls")),

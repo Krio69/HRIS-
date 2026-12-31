@@ -258,6 +258,7 @@ INSTALLED_APPS = [
     "leave",
     "evaluation",
     "notifications",
+    "messaging",
     "audit",
     "reporting",
 ]
@@ -459,6 +460,7 @@ REST_FRAMEWORK = {
             "password_reset_confirm": "10/hour",
             "email_verification": "5/hour",
             "email_verification_confirm": "10/hour",
+            "staff_message": "30/min",
         }.items()
     },
     # Rate limits use REMOTE_ADDR, not the X-Forwarded-For text a visitor can write.
