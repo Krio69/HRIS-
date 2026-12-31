@@ -11,7 +11,7 @@ Employee work-management and HRIS system. Phases 2 through 4 add planning, revie
 - `backend/planning`, `backend/review`, `backend/notifications`: employee planning, supervisor review, and in-app notifications
 - `backend/attendance`, `backend/evaluation`: attendance and performance scoring
 - `backend/presence`: online check-in/check-out sessions, separate from official attendance
-- `backend/messaging`: private staff chat and its live online list, separate from check-in/check-out
+- `backend/messaging`: private staff chat and its online list
 - `backend/leave`: configurable leave types, requests, decisions, and scoped review
 - `backend/reporting`: role-scoped dashboards, timeliness reports, and Excel exports
 
@@ -160,7 +160,8 @@ Phase 2 does not implement reporting.
 ## Staff chat
 
 - Signed-in staff can message each other from the chat bubble at the bottom right of every page. Only the two people in a conversation can read it in HRIS.
-- The page asks for news every 4 seconds with `POST /api/messages/poll/`, because the Vercel deployment cannot hold WebSocket connections. It stops while the tab is hidden, so that person shows as offline after 30 seconds.
+- The page asks for news every 4 seconds with `POST /api/messages/poll/`, because the Vercel deployment cannot hold WebSocket connections. It stops while the tab is hidden, and new messages appear when the person returns.
+- Chat shows someone as online while they are checked in with **I'm Online**, or while they have HRIS open on screen (seen in the last 30 seconds).
 - Each person can send 30 messages a minute (`THROTTLE_STAFF_MESSAGE`). Opening a conversation shows the last 100 messages and anything unread.
 - Migration: `messaging.0001_initial`. Apply it before running this version: signing out also uses the new tables.
 

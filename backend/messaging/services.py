@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from accounts.models import User
 from messaging.models import StaffLastSeen, StaffMessage
+from presence.models import PresenceSession
 
 # Open pages report every few seconds, so a few missed reports mean the person left.
 ONLINE_WINDOW = timedelta(seconds=30)
@@ -23,7 +24,7 @@ def record_heartbeat(user) -> None:
 
 
 def go_offline(sender, user=None, **kwargs) -> None:
-    """Signing out takes the person offline at once."""
+    """Forget the open page at once. Someone still checked in stays online."""
     if user is not None:
         StaffLastSeen.objects.filter(user=user).delete()
 
@@ -50,11 +51,17 @@ def _with_profile(users):
 
 
 def chat_people(user, unread: dict[int, dict]) -> list[dict]:
-    """Everyone online, plus anyone offline whose messages are still unread."""
+    """Everyone online, plus anyone offline whose messages are still unread.
+
+    Online means checked in with "I'm Online", or using HRIS right now.
+    """
     online_since = timezone.now() - ONLINE_WINDOW
     online_ids = set(
         contactable_users()
-        .filter(staff_last_seen__last_seen_at__gt=online_since)
+        .filter(
+            Q(staff_last_seen__last_seen_at__gt=online_since)
+            | Q(pk__in=PresenceSession.objects.filter(checked_out_at__isnull=True).values("user_id"))
+        )
         .exclude(pk=user.pk)
         .values_list("pk", flat=True)
     )

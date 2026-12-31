@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 import pytest
+from django.contrib.auth.models import Group
 from django.core.cache import cache
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -10,6 +11,8 @@ from accounts.services import delete_user
 from accounts.tests.factories import create_test_user
 from messaging.models import StaffLastSeen, StaffMessage
 from organisation.models import Department
+from presence.models import PresenceSession
+from presence.services import check_in, check_out
 
 pytestmark = pytest.mark.django_db
 
@@ -62,6 +65,19 @@ def test_only_people_seen_recently_are_listed_as_online():
     ]
 
 
+def test_checked_in_people_are_online_until_they_check_out():
+    asha, bina = _user("Asha"), _user("Bina")
+    bina.groups.add(Group.objects.get(name="Employee"))
+    check_in(actor=bina)
+    # Once, even when Bina is also using HRIS.
+    assert [p["online"] for p in _poll(asha)["people"]] == [True]
+    _poll(bina)
+    assert len(_poll(asha)["people"]) == 1
+    StaffLastSeen.objects.filter(user=bina).delete()
+    check_out(actor=bina)
+    assert _poll(asha)["people"] == []
+
+
 def test_heartbeat_is_not_written_on_every_poll():
     asha = _user("Asha")
     _poll(asha)
@@ -90,6 +106,7 @@ def test_signing_out_takes_a_person_offline_at_once():
 def test_blocked_accounts_are_neither_listed_nor_messageable(fields):
     asha, blocked = _user("Asha"), _user("Blocked", **fields)
     StaffLastSeen.objects.create(user=blocked, last_seen_at=timezone.now())
+    PresenceSession.objects.create(user=blocked, checked_in_at=timezone.now())
     assert _poll(asha)["people"] == []
     assert _send(asha, blocked).status_code == 400
     assert not StaffMessage.objects.exists()
