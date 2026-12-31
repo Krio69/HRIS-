@@ -5,6 +5,8 @@ import { confirmAction } from "../components/dialogs.js";
 
 const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const typeLabels = { working: "Working day", weekend: "Weekly weekend", holiday: "Company holiday" };
+// Tithis that people look for first are shown in bold.
+const keyTithis = ["Ekadashi", "Purnima", "Aunsi"];
 const emptyForm = { id: null, ad_date: "", name: "", notes: "" };
 
 function formatAdDate(value, options) {
@@ -42,6 +44,9 @@ function DayCell({ day, isToday }) {
       </span>
       {isToday && <span className="calendar-today-label">Today</span>}
       {day.holiday && <span className="calendar-holiday-name">{day.holiday.name}</span>}
+      {day.tithi && (
+        <span className={`calendar-tithi ${keyTithis.includes(day.tithi) ? "calendar-tithi-key" : ""}`}>{day.tithi}</span>
+      )}
     </td>
   );
 }
@@ -264,10 +269,10 @@ export default function CompanyCalendarPage() {
               <p className="mt-2 text-sm text-slate-500">No company holidays this month.</p>
             ) : (
               <ul className="mt-3 space-y-3">
-                {monthHolidays.map(({ holiday, bs_day: bsDay }) => (
+                {monthHolidays.map(({ holiday, bs_day: bsDay, tithi }) => (
                   <li className="holiday-item" key={holiday.id}>
                     <p className="font-semibold">{holiday.name}</p>
-                    <p className="text-sm text-slate-600">{month.name} {bsDay} · {longDate(holiday.ad_date)}</p>
+                    <p className="text-sm text-slate-600">{month.name} {bsDay} · {longDate(holiday.ad_date)}{tithi && ` · ${tithi}`}</p>
                     {holiday.notes && <p className="mt-1 text-sm text-slate-500">{holiday.notes}</p>}
                     {canManage && (
                       <div className="mt-2 flex gap-2">

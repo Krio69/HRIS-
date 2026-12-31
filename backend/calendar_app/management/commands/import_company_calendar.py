@@ -10,7 +10,24 @@ from calendar_app.services import BS_YEAR, sync_calendar_2083
 from calendar_app.workbook import read_workbook_calendar
 
 DEFAULT_WORKBOOK = "Kripesh Bhele - Work Sheet (Year 2083).xlsx"
-# The workbook highlights holidays without naming them.
+# The workbook highlights holidays without naming them, so these come from the public holiday list.
+HOLIDAY_NAMES = {
+    "2026-04-14": ("Nepali New Year", "First day of BS 2083"),
+    "2026-05-01": ("Buddha Jayanti and Labour Day", "Baisakh Purnima, also Chandi Purnima and Ubhauli"),
+    "2026-08-28": ("Janai Purnima", "Raksha Bandhan"),
+    "2026-09-14": ("Haritalika Teej", ""),
+    "2026-10-18": ("Dashain: Maha Ashtami", ""),
+    "2026-10-19": ("Dashain holiday", ""),
+    "2026-10-20": ("Dashain: Maha Navami", ""),
+    "2026-10-21": ("Dashain: Vijaya Dashami", "Main day of Dashain Tika"),
+    "2026-10-22": ("Dashain holiday", "Papankusha Ekadashi"),
+    "2026-11-08": ("Tihar: Laxmi Puja", "Also Kukur Tihar"),
+    "2026-11-09": ("Tihar: Gai Puja", ""),
+    "2026-11-10": ("Tihar: Gobardhan Puja", "Also Mha Puja and Nepal Sambat New Year 1147"),
+    "2026-11-11": ("Tihar: Bhai Tika", "Also Falgunanda Jayanti"),
+    "2027-01-15": ("Maghe Sankranti", "Also Maghi"),
+    "2027-03-21": ("Fagu Purnima (Holi)", "Holi in the hills and Kathmandu Valley"),
+}
 UNNAMED_HOLIDAY = "Company holiday"
 SOURCE_NOTE = "Marked in the NRS Work Sheet 2083, which does not name this holiday."
 
@@ -51,9 +68,10 @@ class Command(BaseCommand):
                     self.stdout.write(f"{name}: {old} -> {dates[0]} to {dates[1]}")
             created = 0
             for ad_date in source.holidays:
+                name, notes = HOLIDAY_NAMES.get(ad_date.isoformat(), (UNNAMED_HOLIDAY, SOURCE_NOTE))
                 holiday, is_new = Holiday.objects.get_or_create(
                     ad_date=ad_date,
-                    defaults={"name": UNNAMED_HOLIDAY, "notes": SOURCE_NOTE},
+                    defaults={"name": name, "notes": notes},
                 )
                 day = CalendarDay.objects.select_related("bs_month").get(ad_date=ad_date)
                 state = "new" if is_new else f"kept as '{holiday.name}'"

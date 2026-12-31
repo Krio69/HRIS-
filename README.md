@@ -178,7 +178,8 @@ Phase 2 does not implement reporting.
 ## Company calendar
 
 - Every signed-in user can open **Company Calendar**. Users with `calendar.manage` can add, edit, and remove holidays; changes are audited.
-- `python manage.py import_company_calendar` checks the 2083 workbook and previews date corrections and holidays without saving. Add `--apply` to save. It can be repeated and never changes an existing holiday.
+- `python manage.py import_company_calendar` checks the 2083 workbook and previews date corrections and holidays without saving. Add `--apply` to save. It can be repeated and never changes an existing holiday. New holidays get their festival names from the list in that command.
+- Each day shows its tithi from the published BS 2083 table in `calendar_app/tithi.py`. Add a table there for each new year.
 - The workbook marks holidays with yellow cells but does not name them. They are imported as "Company holiday" for HR to rename.
 - Holidays are non-working days in the existing attendance rules, so they affect a month's working days the next time that month is recalculated.
 

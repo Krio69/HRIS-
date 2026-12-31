@@ -106,7 +106,7 @@ def month_for_date(ad_date: date) -> CalendarMonth | None:
 
 def month_days(month: CalendarMonth) -> QuerySet[CalendarDay]:
     """Return a month's stored days in date order."""
-    return month.days.select_related("holiday").order_by("ad_date")
+    return month.days.select_related("holiday", "bs_month").order_by("ad_date")
 
 
 def upcoming_holidays(limit: int = 5) -> QuerySet[CalendarDay]:

@@ -1003,6 +1003,16 @@ input[type="radio"] {
 .calendar-holiday-name { color: rgb(var(--warning)); }
 .calendar-today-label { color: rgb(var(--brand)); }
 
+.calendar-tithi {
+  display: block;
+  margin-top: 0.2rem;
+  color: #475569;
+  font-size: 0.72rem;
+  line-height: 1.25;
+}
+
+.calendar-tithi-key { color: rgb(var(--accent)); font-weight: 700; }
+
 .calendar-legend {
   display: flex;
   flex-wrap: wrap;
@@ -1138,6 +1148,7 @@ details > :not(summary) {
   .calendar-grid { border-spacing: 2px; }
   .calendar-cell { height: 3.6rem; padding: 0.25rem; }
   .calendar-ad-day { font-size: 0.62rem; }
+  .calendar-tithi { margin-inline: -0.2rem; font-size: 0.5rem; letter-spacing: -0.03em; text-align: center; }
 
   /* Names do not fit phone-sized cells; the holiday list below shows them. */
   .calendar-holiday-name,

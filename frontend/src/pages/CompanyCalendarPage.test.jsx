@@ -23,6 +23,7 @@ function calendar(month, canManage = false) {
       is_weekend: weekday === 6,
       day_type: dayHoliday ? "holiday" : regularType,
       holiday: dayHoliday,
+      tithi: dayHoliday ? "Purnima" : "Dashami",
     });
     date.setUTCDate(date.getUTCDate() + 1);
   }
@@ -51,6 +52,8 @@ describe("CompanyCalendarPage", () => {
     const holidayCell = view.querySelector("td.calendar-holiday");
     expect(holidayCell.textContent).toContain("Stored holiday");
     expect(holidayCell.textContent).toContain("18");
+    expect(holidayCell.querySelector(".calendar-tithi-key").textContent).toBe("Purnima");
+    expect(firstWeek[2].querySelector(".calendar-tithi").textContent).toBe("Dashami");
     expect(view.querySelector('td[aria-current="date"]').textContent).toContain("20 Apr");
     expect(view.querySelector('[aria-label="Calendar legend"]').children).toHaveLength(4);
     expect(view.textContent).toContain("Office closed");

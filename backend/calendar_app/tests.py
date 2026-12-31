@@ -12,6 +12,7 @@ from accounts.tests.factories import create_test_user
 from audit.models import AuditEvent
 from calendar_app.models import CalendarDay, CalendarMonth, CalendarWeek, Holiday
 from calendar_app.services import MONTHS, START_DATE
+from calendar_app.tithi import TITHI_2083, tithi_name
 from planning.models import MonthlyPlan
 
 
@@ -114,6 +115,7 @@ def test_calendar_api_returns_stored_days_and_navigable_months():
     days = {day["ad_date"]: day for day in baisakh["days"]}
     assert len(days) == 31
     assert days["2026-04-14"]["bs_day"] == 1
+    assert days["2026-04-14"]["tithi"] == "Dwadashi"
     assert days["2026-05-01"]["day_type"] == "holiday"
     assert days["2026-05-01"]["holiday"]["name"] == "Friday holiday"
     assert days["2026-05-01"]["holiday"]["notes"] == "Office closed"
@@ -213,7 +215,7 @@ def _write_workbook(path, holidays, ashoj_days=31):
 
 @pytest.mark.django_db
 def test_workbook_import_previews_then_saves_once_and_keeps_named_holidays(tmp_path):
-    source = _write_workbook(tmp_path / "source.xlsx", {date(2026, 5, 1), date(2026, 10, 18)})
+    source = _write_workbook(tmp_path / "source.xlsx", {date(2026, 5, 1), date(2026, 5, 4), date(2026, 10, 18)})
     named = Holiday.objects.create(ad_date=date(2026, 5, 1), name="Named by HR")
 
     call_command("import_company_calendar", workbook=source)
@@ -222,15 +224,29 @@ def test_workbook_import_previews_then_saves_once_and_keeps_named_holidays(tmp_p
 
     for _ in range(2):
         call_command("import_company_calendar", workbook=source, apply=True)
-    assert Holiday.objects.count() == 2
+    assert Holiday.objects.count() == 3
     named.refresh_from_db()
     assert named.name == "Named by HR"
     imported = CalendarDay.objects.select_related("holiday", "bs_month").get(
         ad_date=date(2026, 10, 18)
     )
     assert (imported.bs_month.name, imported.bs_day) == ("Kartik", 1)
-    assert imported.holiday_name == "Company holiday"
-    assert "does not name" in imported.holiday.notes
+    assert imported.holiday_name == "Dashain: Maha Ashtami"
+    unlisted = Holiday.objects.get(ad_date=date(2026, 5, 4))
+    assert unlisted.name == "Company holiday"
+    assert "does not name" in unlisted.notes
+
+
+def test_tithi_table_covers_every_day_of_2083_in_order():
+    numbers = [[int(number) for number in month.split()] for month in TITHI_2083]
+    assert [len(month) for month in numbers] == [days for _, days in MONTHS]
+    year = [number for month in numbers for number in month]
+    # A tithi can repeat or be skipped, but never go backwards.
+    assert all((after - before) % 30 in (0, 1, 2) for before, after in zip(year, year[1:]))
+    assert tithi_name(2083, 10, 1) == "Saptami"  # Maghe Sankranti
+    assert tithi_name(2083, 1, 18) == "Purnima"  # Buddha Jayanti
+    assert tithi_name(2083, 7, 23) == "Aunsi"  # Day after Laxmi Puja
+    assert tithi_name(2084, 1, 1) == ""
 
 
 @pytest.mark.django_db
