@@ -11,7 +11,7 @@ Employee work-management and HRIS system. Phases 2 through 4 add planning, revie
 - `backend/planning`, `backend/review`, `backend/notifications`: employee planning, supervisor review, and in-app notifications
 - `backend/attendance`, `backend/evaluation`: attendance and performance scoring
 - `backend/presence`: online check-in/check-out sessions, separate from official attendance
-- `backend/messaging`: private staff chat and its online list
+- `backend/messaging`: private staff chat, the company-wide Everyone room, and the online list
 - `backend/leave`: configurable leave types, requests, decisions, and scoped review
 - `backend/reporting`: role-scoped dashboards, timeliness reports, and Excel exports
 
@@ -159,11 +159,14 @@ Phase 2 does not implement reporting.
 
 ## Staff chat
 
-- Signed-in staff can message each other from the chat bubble at the bottom right of every page. Only the two people in a conversation can read it in HRIS.
+- Signed-in staff can message each other from the chat bubble at the bottom right of every page. Only the two people in a direct conversation can read it in HRIS.
+- **Everyone** is one company-wide room, pinned above the direct messages. Every active employee is a member, and new accounts join automatically. All members can read everything in it.
+- In the room, people can reply to a message or mention someone with `@` and their name. Only a reply or a mention shows a pop-up; other room messages just add to the unread badge.
+- Room messages arrive with the same 4-second request as direct messages. The room's own endpoints are `POST /api/messages/everyone/` (send), `POST /api/messages/everyone/read/`, and `GET /api/messages/everyone/members/`.
 - The page asks for news every 4 seconds with `POST /api/messages/poll/`, because the Vercel deployment cannot hold WebSocket connections. It stops while the tab is hidden, and new messages appear when the person returns.
 - Chat shows someone as online while they are checked in with **I'm Online**, or while they have HRIS open on screen (seen in the last 30 seconds).
-- Each person can send 30 messages a minute (`THROTTLE_STAFF_MESSAGE`). Opening a conversation shows the last 100 messages and anything unread.
-- Migration: `messaging.0001_initial`. Apply it before running this version: signing out also uses the new tables.
+- Each person can send 30 messages a minute, direct and room messages together (`THROTTLE_STAFF_MESSAGE`). Opening a conversation shows the last 100 messages and anything unread.
+- Migrations: `messaging.0001_initial`, `messaging.0002_everyone_room`, and `messaging.0003_seed_everyone_room` (creates the room and adds current employees). Apply them before running this version: signing out and creating accounts also use these tables.
 
 ## Online presence
 

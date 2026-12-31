@@ -1,43 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
+import { Avatar, Count, merge, sentAt } from "./chatShared.jsx";
+import EveryoneRoom from "./EveryoneRoom.jsx";
 import Icon from "./Icon.jsx";
+import { notifyToast } from "./toasts.js";
 
 export const POLL_DELAY = 4000;
 const RETRY_DELAY = 15000;
 const PROMPT_DELAY = 10000;
 const DEFAULT_PROMPT = "Hey, chat with me";
 
-const nepalDate = (options) => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kathmandu", ...options });
-const dayFormat = nepalDate({ day: "numeric", month: "short" });
-const timeFormat = nepalDate({ hour: "2-digit", minute: "2-digit" });
-
-function sentAt(value) {
-  const date = new Date(value);
-  const day = dayFormat.format(date);
-  const time = timeFormat.format(date);
-  return day === dayFormat.format(new Date()) ? time : `${day}, ${time}`;
-}
-
-function merge(current, incoming) {
-  const byId = new Map([...current, ...incoming].map((message) => [message.id, message]));
-  return [...byId.values()].sort((a, b) => a.id - b.id);
-}
-
-function Count({ value, className = "" }) {
-  if (!value) return null;
-  return <span className={`chat-count ${className}`} aria-hidden="true">{value > 99 ? "99+" : value}</span>;
-}
-
-function Avatar({ person }) {
-  return (
-    <span className="chat-avatar" aria-hidden="true">
-      {person.name.slice(0, 1).toUpperCase()}
-      <span className={`chat-status ${person.online ? "chat-status-online" : ""}`} />
-    </span>
-  );
-}
-
-/** Private messages between signed-in staff. pageTitle is the HRIS page behind the widget. */
+/** Direct messages and the company-wide Everyone room. pageTitle is the HRIS page behind the widget. */
 export default function ChatWidget({ pageTitle }) {
   const [people, setPeople] = useState(null);
   const [unreadTotal, setUnreadTotal] = useState(0);
@@ -51,9 +24,17 @@ export default function ChatWidget({ pageTitle }) {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [promptSender, setPromptSender] = useState(null);
+  const [room, setRoom] = useState(null); // Summary of the Everyone room, on every poll
+  const [roomOpen, setRoomOpen] = useState(false);
+  const [roomMessages, setRoomMessages] = useState(null);
+  const [atRoomEnd, setAtRoomEnd] = useState(true);
 
   const thread = useRef(null); // { id, after } while a conversation is on screen
   const newestUnread = useRef(null);
+  const roomThread = useRef(null); // { after } while the Everyone room is on screen
+  const newestAlert = useRef(null);
+  const readingRoom = useRef(false);
+  const watchingRoom = useRef(false);
   const requests = useRef({ sent: 0, applied: 0 });
   const timer = useRef(null);
   const mounted = useRef(false);
@@ -66,11 +47,15 @@ export default function ChatWidget({ pageTitle }) {
     clearTimeout(timer.current);
     const number = ++requests.current.sent;
     const asked = thread.current;
+    const askedRoom = roomThread.current;
     let delay = POLL_DELAY;
     try {
       const data = await api("/api/messages/poll/", {
         method: "POST",
-        body: JSON.stringify(asked ? { person_id: asked.id, after: asked.after } : {}),
+        body: JSON.stringify({
+          ...(asked && { person_id: asked.id, after: asked.after }),
+          ...(askedRoom && { room_after: askedRoom.after }),
+        }),
       });
       // A slow answer must not replace a newer one.
       if (!mounted.current || number < requests.current.applied) return;
@@ -87,6 +72,20 @@ export default function ChatWidget({ pageTitle }) {
         setPromptSender({ id: latest.sender_id });
       }
       newestUnread.current = Math.max(newestUnread.current || 0, latest?.id || 0);
+
+      if (!data.room) return;
+      const { messages: news, ...summary } = data.room;
+      setRoom(summary);
+      if (askedRoom && askedRoom === roomThread.current && news) {
+        askedRoom.after = Math.max(askedRoom.after, ...news.map((message) => message.id));
+        setRoomMessages((current) => merge(current || [], news));
+      }
+      // General messages only change the badge. Replies and mentions also show a toast.
+      const { alert } = summary;
+      if (alert && newestAlert.current !== null && alert.id > newestAlert.current && !watchingRoom.current) {
+        notifyToast(`${alert.sender_name} ${alert.is_reply ? "replied to you" : "mentioned you"} in Everyone`);
+      }
+      newestAlert.current = Math.max(newestAlert.current || 0, alert?.id || 0);
     } catch {
       delay = RETRY_DELAY;
       if (mounted.current) setOffline(true);
@@ -121,15 +120,50 @@ export default function ChatWidget({ pageTitle }) {
   useEffect(() => {
     if (!open) return;
     // On phones, focusing the message box would open the keyboard over the chat.
-    if (person && window.matchMedia?.("(pointer: fine)").matches) composer.current?.focus();
+    if ((person || roomOpen) && window.matchMedia?.("(pointer: fine)").matches) composer.current?.focus();
     else panel.current?.focus();
-  }, [open, person?.id]);
+  }, [open, person?.id, roomOpen]);
 
   useEffect(() => {
     if (messageList.current) messageList.current.scrollTop = messageList.current.scrollHeight;
   }, [messages]);
 
+  watchingRoom.current = roomOpen && atRoomEnd;
+
+  const readRoom = useCallback(async (messageId) => {
+    if (readingRoom.current) return;
+    readingRoom.current = true;
+    const number = ++requests.current.sent;
+    try {
+      const { unread } = await api("/api/messages/everyone/read/", {
+        method: "POST",
+        body: JSON.stringify({ message_id: messageId }),
+      });
+      // A poll sent before this still has the old count.
+      requests.current.applied = Math.max(requests.current.applied, number);
+      if (mounted.current) setRoom((current) => ({ ...current, unread }));
+    } catch {
+      // Still unread, so the next poll tries again.
+    } finally {
+      readingRoom.current = false;
+    }
+  }, []);
+
+  function leaveRoom() {
+    roomThread.current = null;
+    setRoomOpen(false);
+    setRoomMessages(null);
+    setAtRoomEnd(true);
+  }
+
+  function openRoom() {
+    roomThread.current = { after: 0 };
+    setRoomOpen(true);
+    poll();
+  }
+
   function showList() {
+    leaveRoom();
     thread.current = null;
     setPerson(null);
     setMessages(null);
@@ -145,6 +179,7 @@ export default function ChatWidget({ pageTitle }) {
   }
 
   function openThread(target) {
+    leaveRoom();
     thread.current = { id: target.id, after: 0 };
     setPerson(target);
     setMessages(null);
@@ -180,6 +215,9 @@ export default function ChatWidget({ pageTitle }) {
     }
   }
 
+  const roomUnread = roomOpen && atRoomEnd && roomMessages ? 0 : room?.unread || 0;
+  const badge = unreadTotal + roomUnread;
+  const roomCounts = room && `${room.member_count} ${room.member_count === 1 ? "member" : "members"}, ${room.online_count} online`;
   const sender = promptSender && people?.find((item) => item.id === promptSender.id && item.unread);
   const current = person && (people?.find((item) => item.id === person.id) || { ...person, online: false });
   const matches = (people || []).filter((item) => (
@@ -191,7 +229,18 @@ export default function ChatWidget({ pageTitle }) {
       {open && (
         <section className="chat-panel" id="chat-panel" ref={panel} tabIndex={-1} aria-label="Staff chat">
           <header className="chat-panel-header">
-            {current ? (
+            {roomOpen ? (
+              <>
+                <button type="button" className="chat-icon-button" aria-label="Back to chat list" onClick={showList}>
+                  <Icon name="chevron-left" />
+                </button>
+                <span className="chat-avatar chat-avatar-room"><Icon name="megaphone" /></span>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-sm font-semibold leading-tight">Everyone • Company-wide Chat</h2>
+                  <p className="truncate text-xs text-slate-300">{roomCounts}</p>
+                </div>
+              </>
+            ) : current ? (
               <>
                 <button type="button" className="chat-icon-button" aria-label="Back to online staff" onClick={showList}>
                   <Icon name="chevron-left" />
@@ -205,7 +254,7 @@ export default function ChatWidget({ pageTitle }) {
                 </div>
               </>
             ) : (
-              <h2 className="flex-1 font-semibold">Online staff</h2>
+              <h2 className="flex-1 font-semibold">Staff chat</h2>
             )}
             <button type="button" className="chat-icon-button" aria-label="Close chat" onClick={close}>
               <Icon name="close" />
@@ -214,8 +263,40 @@ export default function ChatWidget({ pageTitle }) {
 
           {offline && <p className="chat-notice" role="status">Chat is not connected. Trying again…</p>}
 
-          {!current && (
+          {roomOpen && (
+            <EveryoneRoom
+              room={room}
+              messages={roomMessages}
+              offline={offline}
+              composer={composer}
+              draft={drafts.everyone || ""}
+              onDraft={(text) => setDrafts((all) => ({ ...all, everyone: text }))}
+              onSent={(message) => roomThread.current && setRoomMessages((all) => merge(all || [], [message]))}
+              atEnd={atRoomEnd}
+              onAtEnd={setAtRoomEnd}
+              onRead={readRoom}
+            />
+          )}
+
+          {!current && !roomOpen && (
             <>
+              {room && (
+                <>
+                  <button type="button" className="chat-room-row" onClick={openRoom}>
+                    <span className="chat-avatar chat-avatar-room"><Icon name="megaphone" /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{room.name}</span>
+                      <span className="block truncate text-xs text-slate-500">{roomCounts}</span>
+                      <span className="block truncate text-xs text-slate-700">
+                        {room.latest ? `${room.latest.mine ? "You" : room.latest.sender_name}: ${room.latest.text}` : "No messages yet"}
+                      </span>
+                    </span>
+                    {room.unread > 0 && <span className="sr-only">{room.unread} unread</span>}
+                    <Count value={room.unread} />
+                  </button>
+                  <h3 className="chat-divider">Direct Messages</h3>
+                </>
+              )}
               <div className="chat-search">
                 <Icon name="search" className="h-4 w-4" />
                 <input
@@ -317,13 +398,13 @@ export default function ChatWidget({ pageTitle }) {
           ref={bubble}
           type="button"
           className="chat-bubble"
-          aria-label={`Staff chat${unreadTotal ? `, ${unreadTotal} unread` : ""}`}
+          aria-label={`Staff chat${badge ? `, ${badge} unread` : ""}`}
           aria-expanded={open}
           aria-controls={open ? "chat-panel" : undefined}
           onClick={open ? close : showList}
         >
           <Icon name="chat" className="h-7 w-7" />
-          <Count value={unreadTotal} className="chat-count-total" />
+          <Count value={badge} className="chat-count-total" />
         </button>
       </div>
     </div>

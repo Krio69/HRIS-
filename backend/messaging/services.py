@@ -46,17 +46,14 @@ def unread_by_sender(user) -> dict[int, dict]:
     return {row["sender_id"]: row for row in rows}
 
 
-def _with_profile(users):
+def with_profile(users):
     return users.select_related("employee_profile__department", "employee_profile__designation")
 
 
-def chat_people(user, unread: dict[int, dict]) -> list[dict]:
-    """Everyone online, plus anyone offline whose messages are still unread.
-
-    Online means checked in with "I'm Online", or using HRIS right now.
-    """
+def online_user_ids(user) -> set[int]:
+    """Everyone else who is checked in with "I'm Online", or using HRIS right now."""
     online_since = timezone.now() - ONLINE_WINDOW
-    online_ids = set(
+    return set(
         contactable_users()
         .filter(
             Q(staff_last_seen__last_seen_at__gt=online_since)
@@ -65,13 +62,17 @@ def chat_people(user, unread: dict[int, dict]) -> list[dict]:
         .exclude(pk=user.pk)
         .values_list("pk", flat=True)
     )
+
+
+def chat_people(unread: dict[int, dict], online_ids: set[int]) -> list[dict]:
+    """Everyone online, plus anyone offline whose messages are still unread."""
     people = [
         describe_person(
             person,
             online=person.pk in online_ids,
             unread=unread.get(person.pk, {}).get("count", 0),
         )
-        for person in _with_profile(User.objects.filter(pk__in=online_ids | set(unread)))
+        for person in with_profile(User.objects.filter(pk__in=online_ids | set(unread)))
     ]
     return sorted(people, key=lambda item: (item["unread"] == 0, item["name"].casefold()))
 
@@ -80,14 +81,19 @@ def display_name(user) -> str:
     return user.get_full_name() or user.username
 
 
-def describe_person(user, *, online: bool, unread: int) -> dict:
+def person_detail(user) -> str:
+    """Job and department, such as "Officer · Finance"."""
     profile = getattr(user, "employee_profile", None)
     job = profile.designation.name if profile and profile.designation else user.get_role_display()
     department = profile.department.name if profile and profile.department else ""
+    return " · ".join(filter(None, [job, department]))
+
+
+def describe_person(user, *, online: bool, unread: int) -> dict:
     return {
         "id": user.pk,
         "name": display_name(user),
-        "detail": " · ".join(filter(None, [job, department])),
+        "detail": person_detail(user),
         "online": online,
         "unread": unread,
     }

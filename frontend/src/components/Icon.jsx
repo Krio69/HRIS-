@@ -22,6 +22,8 @@ const paths = {
   close: "M6 6l12 12M18 6 6 18",
   check: "M5 12l5 5L19 7",
   chat: "M4 5h16v11h-8l-5 4v-4H4zM8 9h8M8 12.5h5",
+  megaphone: "M4 10v4h3l9 5V5l-9 5zM19.5 9a4.5 4.5 0 0 1 0 6M8 14.5l1 5h2.5",
+  reply: "M10 8V4l-7 7 7 7v-4c5 0 8 1.5 11 5-1-6-4-10.5-11-11",
   send: "M4 12l16-8-5 16-3-7zM12 13l8-9",
   search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14M16 16l4.5 4.5",
   alert: "M12 4l9 16H3zM12 10v4M12 17h.01",
